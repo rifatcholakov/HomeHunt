@@ -1,4 +1,4 @@
-using HomeHunt.Mapping;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Locations;
@@ -14,32 +14,19 @@ namespace HomeHunt.Controllers
     public class LocationsController : Controller
     {
         private readonly ILocationService _locationService;
+        private readonly IMapper _mapper;
 
-        public LocationsController(ILocationService locationService)
+        public LocationsController(ILocationService locationService, IMapper mapper)
         {
             _locationService = locationService;
+            _mapper = mapper;
         }
 
         public async Task<IActionResult> Index(int page = 1)
         {
             PagedResponseData<GetAllLocationsResponseData> response = await _locationService.GetAllLocationsAsync(page, DisplayConstants.TablePageSize);
 
-            List<LocationListViewModel> locations = response.Items
-                .Select(l => new LocationListViewModel
-                {
-                    Id = l.Id,
-                    City = l.City,
-                    Neighborhood = l.Neighborhood,
-                    PostalCode = l.PostalCode,
-                    PropertyCount = l.PropertyCount
-                })
-                .ToList();
-
-            return View(new PagedViewModel<LocationListViewModel>
-            {
-                Items = locations,
-                Pagination = new PaginationViewModel { CurrentPage = response.Page, TotalPages = response.TotalPages }
-            });
+            return View(_mapper.Map<PagedViewModel<LocationListViewModel>>(response));
         }
 
         public async Task<IActionResult> Details(int id)
@@ -51,9 +38,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            LocationDetailsViewModel model = location.ToDetailsViewModel();
-
-            return View(model);
+            return View(_mapper.Map<LocationDetailsViewModel>(location));
         }
 
         [Authorize(Policy = Policies.CanManageLocations)]
@@ -85,12 +70,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            await _locationService.CreateLocationAsync(new SaveLocationRequestData
-            {
-                City = model.City,
-                Neighborhood = model.Neighborhood,
-                PostalCode = model.PostalCode
-            });
+            await _locationService.CreateLocationAsync(_mapper.Map<SaveLocationRequestData>(model));
 
             TempData[TempDataKeys.SuccessMessage] = CreatedMessage;
             return RedirectToAction(nameof(Index));
@@ -106,9 +86,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            LocationDetailsViewModel model = location.ToDetailsViewModel();
-
-            return View(model);
+            return View(_mapper.Map<LocationDetailsViewModel>(location));
         }
 
         [Authorize(Policy = Policies.CanManageLocations)]
@@ -136,15 +114,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            LocationFormViewModel model = new LocationFormViewModel
-            {
-                Id = location.Id,
-                City = location.City,
-                Neighborhood = location.Neighborhood,
-                PostalCode = location.PostalCode
-            };
-
-            return View(model);
+            return View(_mapper.Map<LocationFormViewModel>(location));
         }
 
         [Authorize(Policy = Policies.CanManageLocations)]
@@ -175,12 +145,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            bool updated = await _locationService.UpdateLocationAsync(id, new SaveLocationRequestData
-            {
-                City = model.City,
-                Neighborhood = model.Neighborhood,
-                PostalCode = model.PostalCode
-            });
+            bool updated = await _locationService.UpdateLocationAsync(id, _mapper.Map<SaveLocationRequestData>(model));
 
             if (!updated)
             {

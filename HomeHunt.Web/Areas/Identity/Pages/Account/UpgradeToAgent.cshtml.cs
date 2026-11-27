@@ -1,5 +1,6 @@
-using HomeHunt.Service.Data;
 using System.Security.Claims;
+using AutoMapper;
+using HomeHunt.Service.Data;
 using HomeHunt.Common;
 using HomeHunt.Controllers;
 using HomeHunt.Service.Data.Agents;
@@ -22,17 +23,20 @@ namespace HomeHunt.Areas.Identity.Pages.Account
         private readonly IAuthorizationService _authorizationService;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly IMapper _mapper;
 
         public UpgradeToAgentModel(
             IAgentService agentService,
             IAuthorizationService authorizationService,
             UserManager<IdentityUser> userManager,
-            SignInManager<IdentityUser> signInManager)
+            SignInManager<IdentityUser> signInManager,
+            IMapper mapper)
         {
             _agentService = agentService;
             _authorizationService = authorizationService;
             _userManager = userManager;
             _signInManager = signInManager;
+            _mapper = mapper;
         }
 
         [BindProperty]
@@ -72,14 +76,10 @@ namespace HomeHunt.Areas.Identity.Pages.Account
                 return Page();
             }
 
-            OperationResponseData result = await _agentService.UpgradeToAgentAsync(new UpgradeToAgentRequestData
-            {
-                UserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!,
-                FirstName = Input.FirstName,
-                LastName = Input.LastName,
-                Phone = Input.Phone,
-                AgencyName = Input.AgencyName
-            });
+            UpgradeToAgentRequestData request = _mapper.Map<UpgradeToAgentRequestData>(Input);
+            request.UserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+            OperationResponseData result = await _agentService.UpgradeToAgentAsync(request);
 
             if (!result.Succeeded)
             {

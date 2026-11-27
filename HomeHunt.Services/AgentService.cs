@@ -1,7 +1,8 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using HomeHunt.Common;
 using HomeHunt.Data;
 using HomeHunt.Data.Models;
-using HomeHunt.Common.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using HomeHunt.Service.Data;
@@ -16,12 +17,14 @@ namespace HomeHunt.Services
         private readonly ApplicationDbContext _context;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IPropertyImageManager _images;
+        private readonly IMapper _mapper;
 
-        public AgentService(ApplicationDbContext context, UserManager<IdentityUser> userManager, IPropertyImageManager images)
+        public AgentService(ApplicationDbContext context, UserManager<IdentityUser> userManager, IPropertyImageManager images, IMapper mapper)
         {
             _context = context;
             _userManager = userManager;
             _images = images;
+            _mapper = mapper;
         }
 
         public async Task<PagedResponseData<GetAllAgentsResponseData>> GetAllAgentsAsync(int page, int pageSize)
@@ -30,50 +33,17 @@ namespace HomeHunt.Services
                 .AsNoTracking()
                 .OrderBy(a => a.FirstName)
                 .ThenBy(a => a.LastName)
-                .Select(a => new GetAllAgentsResponseData
-                {
-                    Id = a.Id,
-                    FirstName = a.FirstName,
-                    LastName = a.LastName,
-                    AgencyName = a.AgencyName,
-                    Email = a.User.Email!,
-                    Phone = a.Phone,
-                    PropertyCount = a.Properties.Count
-                })
+                .ProjectTo<GetAllAgentsResponseData>(_mapper.ConfigurationProvider)
                 .ToPagedAsync(page, pageSize);
         }
 
         public async Task<GetAgentDetailsResponseData?> GetAgentDetailsAsync(int id)
         {
-            GetAgentDetailsResponseData? model = await _context.Agents
+            return await _context.Agents
                 .AsNoTracking()
                 .Where(a => a.Id == id)
-                .Select(a => new GetAgentDetailsResponseData
-                {
-                    Id = a.Id,
-                    FirstName = a.FirstName,
-                    LastName = a.LastName,
-                    AgencyName = a.AgencyName,
-                    Email = a.User.Email!,
-                    Phone = a.Phone,
-                    Properties = a.Properties
-                        .AsQueryable()
-                        .OrderByDescending(p => p.CreatedOn)
-                        .Select(PropertyProjections.ListItem)
-                        .ToList()
-                })
+                .ProjectTo<GetAgentDetailsResponseData>(_mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync();
-
-            if (model == null)
-            {
-                return null;
-            }
-
-            model.PropertyCount = model.Properties.Count;
-            model.ForSaleCount = model.Properties.Count(p => p.Status == PropertyStatus.Available && p.ListingType == ListingType.Sale);
-            model.ForRentCount = model.Properties.Count(p => p.Status == PropertyStatus.Available && p.ListingType == ListingType.Rent);
-
-            return model;
         }
 
         public async Task<bool> DeleteAgentAsync(int id)
@@ -123,11 +93,7 @@ namespace HomeHunt.Services
                 .AsNoTracking()
                 .OrderBy(a => a.FirstName)
                 .ThenBy(a => a.LastName)
-                .Select(a => new GetAgentOptionsResponseData
-                {
-                    Id = a.Id,
-                    Text = a.FirstName + " " + a.LastName
-                })
+                .ProjectTo<GetAgentOptionsResponseData>(_mapper.ConfigurationProvider)
                 .ToListAsync();
         }
 
@@ -147,15 +113,7 @@ namespace HomeHunt.Services
             return await _context.Agents
                 .AsNoTracking()
                 .Where(a => a.Id == id)
-                .Select(a => new GetAgentForEditResponseData
-                {
-                    Id = a.Id,
-                    FirstName = a.FirstName,
-                    LastName = a.LastName,
-                    Email = a.User.Email!,
-                    Phone = a.Phone,
-                    AgencyName = a.AgencyName
-                })
+                .ProjectTo<GetAgentForEditResponseData>(_mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync();
         }
 
@@ -168,10 +126,7 @@ namespace HomeHunt.Services
                 return false;
             }
 
-            agent.FirstName = Helpers.CapitalizeFirstLetter(request.FirstName);
-            agent.LastName = Helpers.CapitalizeFirstLetter(request.LastName);
-            agent.Phone = request.Phone;
-            agent.AgencyName = request.AgencyName;
+            _mapper.Map(request, agent);
 
             await _context.SaveChangesAsync();
             return true;
@@ -206,14 +161,8 @@ namespace HomeHunt.Services
                 return response;
             }
 
-            Agent agent = new Agent
-            {
-                FirstName = Helpers.CapitalizeFirstLetter(request.FirstName),
-                LastName = Helpers.CapitalizeFirstLetter(request.LastName),
-                Phone = request.Phone,
-                AgencyName = request.AgencyName,
-                UserId = user.Id
-            };
+            Agent agent = _mapper.Map<Agent>(request);
+            agent.UserId = user.Id;
 
             try
             {
@@ -259,14 +208,8 @@ namespace HomeHunt.Services
                 return response;
             }
 
-            Agent agent = new Agent
-            {
-                FirstName = Helpers.CapitalizeFirstLetter(request.FirstName),
-                LastName = Helpers.CapitalizeFirstLetter(request.LastName),
-                Phone = request.Phone,
-                AgencyName = request.AgencyName,
-                UserId = user.Id
-            };
+            Agent agent = _mapper.Map<Agent>(request);
+            agent.UserId = user.Id;
 
             try
             {

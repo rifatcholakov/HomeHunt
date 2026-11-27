@@ -1,4 +1,4 @@
-using HomeHunt.Mapping;
+using AutoMapper;
 using HomeHunt.Service.Data.Locations;
 using HomeHunt.Service.Data.Locations.Response;
 using HomeHunt.Service.Data.Properties;
@@ -14,11 +14,13 @@ namespace HomeHunt.Controllers
 
         private readonly IPropertyService _propertyService;
         private readonly ILocationService _locationService;
+        private readonly IMapper _mapper;
 
-        public HomeController(IPropertyService propertyService, ILocationService locationService)
+        public HomeController(IPropertyService propertyService, ILocationService locationService, IMapper mapper)
         {
             _propertyService = propertyService;
             _locationService = locationService;
+            _mapper = mapper;
         }
 
         public async Task<IActionResult> Index()
@@ -32,17 +34,9 @@ namespace HomeHunt.Controllers
                 AvailableCount = await _propertyService.CountAvailablePropertiesAsync(),
                 ForSaleCount = await _propertyService.CountAvailablePropertiesForSaleAsync(),
                 ForRentCount = await _propertyService.CountAvailablePropertiesForRentAsync(),
-                RecentProperties = recentProperties
-                    .Select(p => p.ToViewModel())
-                    .ToList(),
+                RecentProperties = _mapper.Map<List<PropertyListViewModel>>(recentProperties),
                 Cities = cities.ToList(),
-                CityCounts = cityCounts
-                    .Select(c => new CityCountViewModel
-                    {
-                        City = c.City,
-                        PropertyCount = c.PropertyCount
-                    })
-                    .ToList()
+                CityCounts = _mapper.Map<List<CityCountViewModel>>(cityCounts)
             };
 
             return View(model);

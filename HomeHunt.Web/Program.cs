@@ -66,6 +66,11 @@ namespace HomeHunt
             builder.Services.AddSingleton<IImageStorageService, CloudinaryImageStorageService>();
             builder.Services.AddScoped<IPropertyImageManager, PropertyImageManager>();
 
+            builder.Services.AddAutoMapper(
+                options => options.LicenseKey = builder.Configuration["AutoMapper:LicenseKey"],
+                typeof(Program).Assembly,
+                typeof(PropertyService).Assembly);
+
             builder.Services.AddScoped<IPropertyService, PropertyService>();
             builder.Services.AddScoped<ILocationService, LocationService>();
             builder.Services.AddScoped<IAgentService, AgentService>();
@@ -78,6 +83,11 @@ namespace HomeHunt
             using (IServiceScope scope = app.Services.CreateScope())
             {
                 await IdentitySeeder.SeedAsync(scope.ServiceProvider);
+            }
+
+            if (app.Environment.IsDevelopment())
+            {
+                app.Services.GetRequiredService<AutoMapper.IConfigurationProvider>().AssertConfigurationIsValid();
             }
 
             if (app.Configuration.GetSection(CloudinaryOptions.SectionName).Get<CloudinaryOptions>()?.IsConfigured != true)

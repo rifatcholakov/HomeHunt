@@ -1,3 +1,5 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using HomeHunt.Common.Enums;
 using HomeHunt.Data;
 using HomeHunt.Service.Data.Dashboard;
@@ -12,10 +14,12 @@ namespace HomeHunt.Services
         private const int TopAgentsCount = 5;
 
         private readonly ApplicationDbContext _context;
+        private readonly IMapper _mapper;
 
-        public DashboardService(ApplicationDbContext context)
+        public DashboardService(ApplicationDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
 
         public async Task<GetDashboardResponseData> GetDashboardAsync()
@@ -42,29 +46,14 @@ namespace HomeHunt.Services
                     .AsNoTracking()
                     .OrderByDescending(p => p.CreatedOn)
                     .Take(RecentPropertiesCount)
-                    .Select(p => new GetDashboardPropertyResponseData
-                    {
-                        Id = p.Id,
-                        Title = p.Title,
-                        City = p.Location.City,
-                        Price = p.Price,
-                        ListingType = p.ListingType,
-                        Status = p.Status,
-                        CreatedOn = p.CreatedOn
-                    })
+                    .ProjectTo<GetDashboardPropertyResponseData>(_mapper.ConfigurationProvider)
                     .ToListAsync(),
                 TopAgents = await _context.Agents
                     .AsNoTracking()
                     .OrderByDescending(a => a.Properties.Count)
                     .ThenBy(a => a.FirstName)
                     .Take(TopAgentsCount)
-                    .Select(a => new GetDashboardAgentResponseData
-                    {
-                        Id = a.Id,
-                        FirstName = a.FirstName,
-                        LastName = a.LastName,
-                        PropertyCount = a.Properties.Count
-                    })
+                    .ProjectTo<GetDashboardAgentResponseData>(_mapper.ConfigurationProvider)
                     .ToListAsync()
             };
         }

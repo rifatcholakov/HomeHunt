@@ -1,3 +1,5 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using HomeHunt.Data;
 using HomeHunt.Data.Models;
 using HomeHunt.Service.Data.Favorites;
@@ -9,10 +11,12 @@ namespace HomeHunt.Services
     public class FavoriteService : IFavoriteService
     {
         private readonly ApplicationDbContext _context;
+        private readonly IMapper _mapper;
 
-        public FavoriteService(ApplicationDbContext context)
+        public FavoriteService(ApplicationDbContext context, IMapper mapper)
         {
             _context = context;
+            _mapper = mapper;
         }
 
         public async Task<bool> AddFavoriteAsync(string userId, int propertyId)
@@ -82,7 +86,7 @@ namespace HomeHunt.Services
                 .Where(f => f.UserId == userId)
                 .OrderByDescending(f => f.CreatedOn)
                 .Select(f => f.Property)
-                .Select(PropertyProjections.ListItem)
+                .ProjectTo<GetPropertiesResponseData>(_mapper.ConfigurationProvider)
                 .ToListAsync();
         }
     }

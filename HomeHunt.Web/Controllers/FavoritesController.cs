@@ -1,5 +1,5 @@
-using HomeHunt.Mapping;
 using System.Security.Claims;
+using AutoMapper;
 using HomeHunt.Service.Data.Favorites;
 using HomeHunt.Service.Data.Properties.Response;
 using HomeHunt.ViewModels;
@@ -12,21 +12,19 @@ namespace HomeHunt.Controllers
     public class FavoritesController : Controller
     {
         private readonly IFavoriteService _favoriteService;
+        private readonly IMapper _mapper;
 
-        public FavoritesController(IFavoriteService favoriteService)
+        public FavoritesController(IFavoriteService favoriteService, IMapper mapper)
         {
             _favoriteService = favoriteService;
+            _mapper = mapper;
         }
 
         public async Task<IActionResult> Index()
         {
             IEnumerable<GetPropertiesResponseData> response = await _favoriteService.GetFavoritePropertiesAsync(GetUserId());
 
-            List<PropertyListViewModel> model = response
-                .Select(p => p.ToViewModel())
-                .ToList();
-
-            return View(model);
+            return View(_mapper.Map<List<PropertyListViewModel>>(response));
         }
 
         [HttpPost]

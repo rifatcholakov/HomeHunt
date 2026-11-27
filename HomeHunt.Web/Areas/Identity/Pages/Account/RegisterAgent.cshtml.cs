@@ -1,3 +1,4 @@
+using AutoMapper;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Agents;
 using HomeHunt.Service.Data.Agents.Request;
@@ -16,15 +17,18 @@ namespace HomeHunt.Areas.Identity.Pages.Account
         private readonly IAgentService _agentService;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly IMapper _mapper;
 
         public RegisterAgentModel(
             IAgentService agentService,
             UserManager<IdentityUser> userManager,
-            SignInManager<IdentityUser> signInManager)
+            SignInManager<IdentityUser> signInManager,
+            IMapper mapper)
         {
             _agentService = agentService;
             _userManager = userManager;
             _signInManager = signInManager;
+            _mapper = mapper;
         }
 
         [BindProperty]
@@ -62,15 +66,7 @@ namespace HomeHunt.Areas.Identity.Pages.Account
                 return Page();
             }
 
-            OperationResponseData result = await _agentService.CreateAgentAsync(new CreateAgentRequestData
-            {
-                FirstName = Input.FirstName,
-                LastName = Input.LastName,
-                Email = Input.Email,
-                Phone = Input.Phone,
-                AgencyName = Input.AgencyName,
-                Password = Input.Password
-            });
+            OperationResponseData result = await _agentService.CreateAgentAsync(_mapper.Map<CreateAgentRequestData>(Input));
 
             if (!result.Succeeded)
             {

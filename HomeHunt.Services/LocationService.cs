@@ -1,7 +1,7 @@
-using HomeHunt.Common;
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using HomeHunt.Data;
 using HomeHunt.Data.Models;
-using HomeHunt.Common.Enums;
 using Microsoft.EntityFrameworkCore;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Locations;
@@ -14,11 +14,13 @@ namespace HomeHunt.Services
     {
         private readonly ApplicationDbContext _context;
         private readonly IPropertyImageManager _images;
+        private readonly IMapper _mapper;
 
-        public LocationService(ApplicationDbContext context, IPropertyImageManager images)
+        public LocationService(ApplicationDbContext context, IPropertyImageManager images, IMapper mapper)
         {
             _context = context;
             _images = images;
+            _mapper = mapper;
         }
 
         public async Task<PagedResponseData<GetAllLocationsResponseData>> GetAllLocationsAsync(int page, int pageSize)
@@ -27,46 +29,17 @@ namespace HomeHunt.Services
                 .AsNoTracking()
                 .OrderBy(l => l.City)
                 .ThenBy(l => l.Neighborhood)
-                .Select(l => new GetAllLocationsResponseData
-                {
-                    Id = l.Id,
-                    City = l.City,
-                    Neighborhood = l.Neighborhood,
-                    PostalCode = l.PostalCode,
-                    PropertyCount = l.Properties.Count
-                })
+                .ProjectTo<GetAllLocationsResponseData>(_mapper.ConfigurationProvider)
                 .ToPagedAsync(page, pageSize);
         }
 
         public async Task<GetLocationDetailsResponseData?> GetLocationDetailsAsync(int id)
         {
-            GetLocationDetailsResponseData? model = await _context.Locations
+            return await _context.Locations
                 .AsNoTracking()
                 .Where(l => l.Id == id)
-                .Select(l => new GetLocationDetailsResponseData
-                {
-                    Id = l.Id,
-                    City = l.City,
-                    Neighborhood = l.Neighborhood,
-                    PostalCode = l.PostalCode,
-                    Properties = l.Properties
-                        .AsQueryable()
-                        .OrderByDescending(p => p.CreatedOn)
-                        .Select(PropertyProjections.ListItem)
-                        .ToList()
-                })
+                .ProjectTo<GetLocationDetailsResponseData>(_mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync();
-
-            if (model == null)
-            {
-                return null;
-            }
-
-            model.PropertyCount = model.Properties.Count;
-            model.ForSaleCount = model.Properties.Count(p => p.Status == PropertyStatus.Available && p.ListingType == ListingType.Sale);
-            model.ForRentCount = model.Properties.Count(p => p.Status == PropertyStatus.Available && p.ListingType == ListingType.Rent);
-
-            return model;
         }
 
         public async Task<IEnumerable<GetCityCountsResponseData>> GetCityCountsAsync()
@@ -96,11 +69,7 @@ namespace HomeHunt.Services
                 .AsNoTracking()
                 .OrderBy(l => l.City)
                 .ThenBy(l => l.Neighborhood)
-                .Select(l => new GetLocationOptionsResponseData
-                {
-                    Id = l.Id,
-                    Text = l.City + ", " + l.Neighborhood
-                })
+                .ProjectTo<GetLocationOptionsResponseData>(_mapper.ConfigurationProvider)
                 .ToListAsync();
         }
 
@@ -134,13 +103,7 @@ namespace HomeHunt.Services
             return await _context.Locations
                 .AsNoTracking()
                 .Where(l => l.Id == id)
-                .Select(l => new GetLocationForEditResponseData
-                {
-                    Id = l.Id,
-                    City = l.City,
-                    Neighborhood = l.Neighborhood,
-                    PostalCode = l.PostalCode
-                })
+                .ProjectTo<GetLocationForEditResponseData>(_mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync();
         }
 
@@ -176,9 +139,7 @@ namespace HomeHunt.Services
                 return false;
             }
 
-            location.City = Helpers.CapitalizeFirstLetter(request.City);
-            location.Neighborhood = Helpers.CapitalizeFirstLetter(request.Neighborhood);
-            location.PostalCode = request.PostalCode;
+            _mapper.Map(request, location);
 
             await _context.SaveChangesAsync();
             return true;
@@ -186,12 +147,7 @@ namespace HomeHunt.Services
 
         public async Task CreateLocationAsync(SaveLocationRequestData request)
         {
-            Location location = new Location
-            {
-                City = Helpers.CapitalizeFirstLetter(request.City),
-                Neighborhood = Helpers.CapitalizeFirstLetter(request.Neighborhood),
-                PostalCode = request.PostalCode
-            };
+            Location location = _mapper.Map<Location>(request);
 
             _context.Locations.Add(location);
             await _context.SaveChangesAsync();

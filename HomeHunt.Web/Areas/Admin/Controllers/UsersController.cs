@@ -1,5 +1,7 @@
 using System.Security.Claims;
+using AutoMapper;
 using HomeHunt.Common;
+using HomeHunt.Mapping;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Agents;
 using HomeHunt.Service.Data.Users;
@@ -7,7 +9,6 @@ using HomeHunt.Service.Data.Users.Request;
 using HomeHunt.Service.Data.Users.Response;
 using HomeHunt.ViewModels;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using static HomeHunt.Common.Messages.Admin;
 using static HomeHunt.Common.Messages.Agent;
 
@@ -17,27 +18,23 @@ namespace HomeHunt.Areas.Admin.Controllers
     {
         private readonly IUserService _userService;
         private readonly IAgentService _agentService;
+        private readonly IMapper _mapper;
 
-        public UsersController(IUserService userService, IAgentService agentService)
+        public UsersController(IUserService userService, IAgentService agentService, IMapper mapper)
         {
             _userService = userService;
             _agentService = agentService;
+            _mapper = mapper;
         }
 
         public async Task<IActionResult> Index(string? search, int page = 1)
         {
             PagedResponseData<GetUserResponseData> response = await _userService.GetUsersAsync(search, page, DisplayConstants.TablePageSize);
 
-            List<UserListViewModel> users = response.Items
-                .Select(CreateViewModel)
-                .ToList();
+            UserIndexViewModel model = _mapper.Map<UserIndexViewModel>(response, options => options.Items[MappingItemKeys.CurrentUserId] = CurrentUserId);
+            model.Search = search;
 
-            return View(new UserIndexViewModel
-            {
-                Search = search,
-                Items = users,
-                Pagination = new PaginationViewModel { CurrentPage = response.Page, TotalPages = response.TotalPages }
-            });
+            return View(model);
         }
 
         public async Task<IActionResult> ChangeRole(string id)
@@ -54,10 +51,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return NotFound();
             }
 
-            ChangeRoleViewModel model = CreateRoleForm(user);
-            model.Input.NewRole = model.CurrentRole;
-
-            return View(model);
+            return View(_mapper.Map<ChangeRoleViewModel>(user));
         }
 
         [HttpPost]
@@ -75,7 +69,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return NotFound();
             }
 
-            ChangeRoleViewModel model = CreateRoleForm(user);
+            ChangeRoleViewModel model = _mapper.Map<ChangeRoleViewModel>(user);
             model.Input = input;
 
             bool needsAgentDetails = input.NewRole == Roles.Agent && !model.HasAgentProfile;
@@ -97,15 +91,10 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return View(model);
             }
 
-            OperationResponseData result = await _userService.ChangeRoleAsync(new ChangeUserRoleRequestData
-            {
-                UserId = id,
-                NewRole = input.NewRole,
-                FirstName = input.FirstName,
-                LastName = input.LastName,
-                Phone = input.Phone,
-                AgencyName = input.AgencyName
-            });
+            ChangeUserRoleRequestData request = _mapper.Map<ChangeUserRoleRequestData>(input);
+            request.UserId = id;
+
+            OperationResponseData result = await _userService.ChangeRoleAsync(request);
 
             if (!result.Succeeded)
             {
@@ -135,7 +124,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return NotFound();
             }
 
-            UserListViewModel model = CreateViewModel(user);
+            UserListViewModel model = _mapper.Map<UserListViewModel>(user, options => options.Items[MappingItemKeys.CurrentUserId] = CurrentUserId);
 
             if (model.IsAdministrator)
             {
@@ -164,41 +153,16 @@ namespace HomeHunt.Areas.Admin.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        private static ChangeRoleViewModel CreateRoleForm(GetUserResponseData user)
-        {
-            return new ChangeRoleViewModel
-            {
-                UserId = user.Id,
-                Email = user.Email,
-                CurrentRole = user.Roles.FirstOrDefault() ?? string.Empty,
-                HasAgentProfile = user.AgentId != null,
-                RoleOptions = Roles.All
-                    .Select(role => new SelectListItem { Value = role, Text = role })
-                    .ToList()
-            };
-        }
-
         private static string InputField(string name)
         {
             return $"{nameof(ChangeRoleViewModel.Input)}.{name}";
         }
 
-        private UserListViewModel CreateViewModel(GetUserResponseData user)
-        {
-            return new UserListViewModel
-            {
-                Id = user.Id,
-                Email = user.Email,
-                Roles = user.Roles,
-                AgentId = user.AgentId,
-                PropertyCount = user.PropertyCount,
-                IsCurrentUser = IsCurrentUser(user.Id)
-            };
-        }
+        private string? CurrentUserId => User.FindFirstValue(ClaimTypes.NameIdentifier);
 
         private bool IsCurrentUser(string id)
         {
-            return id == User.FindFirstValue(ClaimTypes.NameIdentifier);
+            return id == CurrentUserId;
         }
 
         private IActionResult RedirectWithError(string message)

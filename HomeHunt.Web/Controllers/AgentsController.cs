@@ -1,4 +1,4 @@
-using HomeHunt.Mapping;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Agents;
@@ -14,34 +14,19 @@ namespace HomeHunt.Controllers
     public class AgentsController : Controller
     {
         private readonly IAgentService _agentService;
+        private readonly IMapper _mapper;
 
-        public AgentsController(IAgentService agentService)
+        public AgentsController(IAgentService agentService, IMapper mapper)
         {
             _agentService = agentService;
+            _mapper = mapper;
         }
 
         public async Task<IActionResult> Index(int page = 1)
         {
             PagedResponseData<GetAllAgentsResponseData> response = await _agentService.GetAllAgentsAsync(page, DisplayConstants.TablePageSize);
 
-            List<AgentListViewModel> agents = response.Items
-                .Select(a => new AgentListViewModel
-                {
-                    Id = a.Id,
-                    FirstName = a.FirstName,
-                    LastName = a.LastName,
-                    AgencyName = a.AgencyName,
-                    Email = a.Email,
-                    Phone = a.Phone,
-                    PropertyCount = a.PropertyCount
-                })
-                .ToList();
-
-            return View(new PagedViewModel<AgentListViewModel>
-            {
-                Items = agents,
-                Pagination = new PaginationViewModel { CurrentPage = response.Page, TotalPages = response.TotalPages }
-            });
+            return View(_mapper.Map<PagedViewModel<AgentListViewModel>>(response));
         }
 
         public async Task<IActionResult> Details(int id)
@@ -53,9 +38,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            AgentDetailsViewModel model = agent.ToDetailsViewModel();
-
-            return View(model);
+            return View(_mapper.Map<AgentDetailsViewModel>(agent));
         }
 
         [Authorize(Policy = Policies.CanManageAgents)]
@@ -68,17 +51,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            AgentFormViewModel model = new AgentFormViewModel
-            {
-                Id = agent.Id,
-                FirstName = agent.FirstName,
-                LastName = agent.LastName,
-                Email = agent.Email,
-                Phone = agent.Phone,
-                AgencyName = agent.AgencyName
-            };
-
-            return View(model);
+            return View(_mapper.Map<AgentFormViewModel>(agent));
         }
 
         [Authorize(Policy = Policies.CanManageAgents)]
@@ -105,13 +78,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            bool updated = await _agentService.UpdateAgentAsync(id, new AgentProfileRequestData
-            {
-                FirstName = model.FirstName,
-                LastName = model.LastName,
-                Phone = model.Phone,
-                AgencyName = model.AgencyName
-            });
+            bool updated = await _agentService.UpdateAgentAsync(id, _mapper.Map<AgentProfileRequestData>(model));
 
             if (!updated)
             {
@@ -132,9 +99,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            AgentDetailsViewModel model = agent.ToDetailsViewModel();
-
-            return View(model);
+            return View(_mapper.Map<AgentDetailsViewModel>(agent));
         }
 
         [Authorize(Policy = Policies.CanManageAgents)]
@@ -182,15 +147,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            OperationResponseData result = await _agentService.CreateAgentAsync(new CreateAgentRequestData
-            {
-                FirstName = model.FirstName,
-                LastName = model.LastName,
-                Email = model.Email,
-                Phone = model.Phone,
-                AgencyName = model.AgencyName,
-                Password = model.Password
-            });
+            OperationResponseData result = await _agentService.CreateAgentAsync(_mapper.Map<CreateAgentRequestData>(model));
 
             if (!result.Succeeded)
             {

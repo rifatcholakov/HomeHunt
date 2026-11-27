@@ -1,3 +1,4 @@
+using AutoMapper;
 using HomeHunt.Common;
 using HomeHunt.Data;
 using HomeHunt.Data.Models;
@@ -18,12 +19,14 @@ namespace HomeHunt.Services
         private readonly ApplicationDbContext _context;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IAgentService _agentService;
+        private readonly IMapper _mapper;
 
-        public UserService(ApplicationDbContext context, UserManager<IdentityUser> userManager, IAgentService agentService)
+        public UserService(ApplicationDbContext context, UserManager<IdentityUser> userManager, IAgentService agentService, IMapper mapper)
         {
             _context = context;
             _userManager = userManager;
             _agentService = agentService;
+            _mapper = mapper;
         }
 
         public async Task<PagedResponseData<GetUserResponseData>> GetUsersAsync(string? search, int page, int pageSize)
@@ -146,14 +149,7 @@ namespace HomeHunt.Services
 
         private async Task<List<string>> PromoteToAgentAsync(IdentityUser user, ChangeUserRoleRequestData request)
         {
-            OperationResponseData result = await _agentService.UpgradeToAgentAsync(new UpgradeToAgentRequestData
-            {
-                UserId = user.Id,
-                FirstName = request.FirstName,
-                LastName = request.LastName,
-                Phone = request.Phone,
-                AgencyName = request.AgencyName
-            });
+            OperationResponseData result = await _agentService.UpgradeToAgentAsync(_mapper.Map<UpgradeToAgentRequestData>(request));
 
             return result.Errors.ToList();
         }

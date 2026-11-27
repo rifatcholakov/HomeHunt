@@ -1,6 +1,6 @@
 using System.Security.Claims;
+using AutoMapper;
 using Microsoft.AspNetCore.Authorization;
-using HomeHunt.Mapping;
 using HomeHunt.Validation;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Agents;
@@ -24,17 +24,20 @@ namespace HomeHunt.Controllers
         private readonly ILocationService _locationService;
         private readonly IAgentService _agentService;
         private readonly IAuthorizationService _authorizationService;
+        private readonly IMapper _mapper;
 
         public PropertiesController(
             IPropertyService propertyService,
             ILocationService locationService,
             IAgentService agentService,
-            IAuthorizationService authorizationService)
+            IAuthorizationService authorizationService,
+            IMapper mapper)
         {
             _propertyService = propertyService;
             _locationService = locationService;
             _agentService = agentService;
             _authorizationService = authorizationService;
+            _mapper = mapper;
         }
 
         public async Task<IActionResult> Index(PropertySearchViewModel searchModel)
@@ -50,26 +53,13 @@ namespace HomeHunt.Controllers
             if (ModelState.IsValid)
             {
                 PagedResponseData<GetPropertiesResponseData> response = await _propertyService
-                    .SearchPropertiesAsync(new SearchPropertiesRequestData
-                    {
-                        City = searchModel.City,
-                        PropertyType = searchModel.PropertyType,
-                        ListingType = searchModel.ListingType,
-                        MinPrice = searchModel.MinPrice,
-                        MaxPrice = searchModel.MaxPrice,
-                        MinBedrooms = searchModel.MinBedrooms,
-                        MinArea = searchModel.MinArea,
-                        SortBy = searchModel.SortBy,
-                        Page = searchModel.Page
-                    });
+                    .SearchPropertiesAsync(_mapper.Map<SearchPropertiesRequestData>(searchModel));
 
                 searchModel.Page = response.Page;
                 searchModel.TotalPages = response.TotalPages;
                 searchModel.TotalCount = response.TotalCount;
 
-                searchModel.Properties = response.Items
-                    .Select(p => p.ToViewModel())
-                    .ToList();
+                searchModel.Properties = _mapper.Map<List<PropertyListViewModel>>(response.Items);
             }
 
             return View(searchModel);
@@ -84,9 +74,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            PropertyDetailsViewModel model = property.ToViewModel();
-
-            return View(model);
+            return View(_mapper.Map<PropertyDetailsViewModel>(property));
         }
 
         [Authorize]
@@ -134,7 +122,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            OperationResponseData result = await _propertyService.CreatePropertyAsync(model.ToCreateRequest(), HttpContext.RequestAborted);
+            OperationResponseData result = await _propertyService.CreatePropertyAsync(_mapper.Map<SavePropertyRequestData>(model), HttpContext.RequestAborted);
 
             if (!result.Succeeded)
             {
@@ -164,22 +152,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            PropertyFormViewModel model = new PropertyFormViewModel
-            {
-                Id = property.Id,
-                Title = property.Title,
-                Description = property.Description,
-                Price = property.Price,
-                Area = property.Area,
-                Bedrooms = property.Bedrooms,
-                Bathrooms = property.Bathrooms,
-                PropertyType = property.PropertyType,
-                ListingType = property.ListingType,
-                Status = property.Status,
-                Images = PropertyImageFormMapper.ToViewModels(property.Images),
-                LocationId = property.LocationId,
-                AgentId = property.AgentId
-            };
+            PropertyFormViewModel model = _mapper.Map<PropertyFormViewModel>(property);
 
             await PopulateLocationAndAgentOptionsAsync(model);
 
@@ -216,7 +189,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            OperationResponseData result = await _propertyService.UpdatePropertyAsync(id, model.ToUpdateRequest(), HttpContext.RequestAborted);
+            OperationResponseData result = await _propertyService.UpdatePropertyAsync(id, _mapper.Map<UpdatePropertyRequestData>(model), HttpContext.RequestAborted);
 
             if (result.NotFound)
             {
@@ -252,9 +225,7 @@ namespace HomeHunt.Controllers
                 return NotFound();
             }
 
-            PropertyDetailsViewModel model = property.ToViewModel();
-
-            return View(model);
+            return View(_mapper.Map<PropertyDetailsViewModel>(property));
         }
 
         [Authorize(Policy = Policies.CanManageProperties)]
@@ -309,7 +280,7 @@ namespace HomeHunt.Controllers
         {
             GetPropertyForEditResponseData? property = await _propertyService.GetPropertyForEditAsync(model.Id);
 
-            model.Images = PropertyImageFormMapper.ToViewModels(property?.Images ?? new List<GetPropertyImageResponseData>());
+            model.Images = _mapper.Map<List<PropertyImageViewModel>>(property?.Images ?? new List<GetPropertyImageResponseData>());
         }
 
         private async Task<IActionResult?> CheckCanModifyAsync(int propertyId)
@@ -355,21 +326,8 @@ namespace HomeHunt.Controllers
                 ? await _agentService.GetAgentOptionsAsync()
                 : Enumerable.Empty<GetAgentOptionsResponseData>();
 
-            model.Locations = locations
-                .Select(l => new SelectListItem
-                {
-                    Value = l.Id.ToString(),
-                    Text = l.Text
-                })
-                .ToList();
-
-            model.Agents = agents
-                .Select(a => new SelectListItem
-                {
-                    Value = a.Id.ToString(),
-                    Text = a.Text
-                })
-                .ToList();
+            model.Locations = _mapper.Map<List<SelectListItem>>(locations);
+            model.Agents = _mapper.Map<List<SelectListItem>>(agents);
         }
     }
 }

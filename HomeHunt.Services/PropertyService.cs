@@ -1,3 +1,5 @@
+using AutoMapper;
+using AutoMapper.QueryableExtensions;
 using HomeHunt.Data;
 using HomeHunt.Data.Models;
 using HomeHunt.Common.Enums;
@@ -15,11 +17,13 @@ namespace HomeHunt.Services
     {
         private readonly ApplicationDbContext _context;
         private readonly IPropertyImageManager _images;
+        private readonly IMapper _mapper;
 
-        public PropertyService(ApplicationDbContext context, IPropertyImageManager images)
+        public PropertyService(ApplicationDbContext context, IPropertyImageManager images, IMapper mapper)
         {
             _context = context;
             _images = images;
+            _mapper = mapper;
         }
 
         public async Task<PagedResponseData<GetPropertiesResponseData>> SearchPropertiesAsync(SearchPropertiesRequestData request)
@@ -82,7 +86,7 @@ namespace HomeHunt.Services
 
             return await orderedQuery
                 .ThenBy(p => p.Id)
-                .Select(PropertyProjections.ListItem)
+                .ProjectTo<GetPropertiesResponseData>(_mapper.ConfigurationProvider)
                 .ToPagedAsync(request.Page, request.PageSize);
         }
 
@@ -92,7 +96,7 @@ namespace HomeHunt.Services
                 .AsNoTracking()
                 .OrderByDescending(p => p.CreatedOn)
                 .Take(count)
-                .Select(PropertyProjections.ListItem)
+                .ProjectTo<GetPropertiesResponseData>(_mapper.ConfigurationProvider)
                 .ToListAsync();
         }
 
@@ -124,8 +128,8 @@ namespace HomeHunt.Services
                 return response;
             }
 
-            Property property = new Property { CreatedOn = DateTime.Now };
-            Apply(property, request);
+            Property property = _mapper.Map<Property>(request);
+            property.CreatedOn = DateTime.Now;
 
             ImageUploadBatch uploaded = await _images.UploadAsync(request.NewImages, cancellationToken);
 
@@ -154,26 +158,7 @@ namespace HomeHunt.Services
             return await _context.Properties
                 .AsNoTracking()
                 .Where(p => p.Id == id)
-                .Select(p => new GetPropertyForEditResponseData
-                {
-                    Id = p.Id,
-                    Title = p.Title,
-                    Description = p.Description,
-                    Price = p.Price,
-                    Area = p.Area,
-                    Bedrooms = p.Bedrooms,
-                    Bathrooms = p.Bathrooms,
-                    PropertyType = p.PropertyType,
-                    ListingType = p.ListingType,
-                    Status = p.Status,
-                    LocationId = p.LocationId,
-                    AgentId = p.AgentId,
-                    Images = p.Images
-                        .OrderBy(i => i.SortOrder)
-                        .ThenBy(i => i.Id)
-                        .Select(i => new GetPropertyImageResponseData { Id = i.Id, Url = i.Url })
-                        .ToList()
-                })
+                .ProjectTo<GetPropertyForEditResponseData>(_mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync();
         }
 
@@ -212,7 +197,7 @@ namespace HomeHunt.Services
                 return response;
             }
 
-            Apply(property, request);
+            _mapper.Map(request, property);
 
             _context.PropertyImages.RemoveRange(removed);
 
@@ -262,50 +247,8 @@ namespace HomeHunt.Services
             return await _context.Properties
                 .AsNoTracking()
                 .Where(p => p.Id == id)
-                .Select(p => new GetPropertyDetailsResponseData
-                {
-                    Id = p.Id,
-                    Title = p.Title,
-                    Description = p.Description,
-                    Price = p.Price,
-                    Area = p.Area,
-                    Bedrooms = p.Bedrooms,
-                    Bathrooms = p.Bathrooms,
-                    PropertyType = p.PropertyType,
-                    ListingType = p.ListingType,
-                    Status = p.Status,
-                    CreatedOn = p.CreatedOn,
-                    LocationId = p.LocationId,
-                    City = p.Location.City,
-                    Neighborhood = p.Location.Neighborhood,
-                    AgentId = p.AgentId,
-                    OwnerUserId = p.Agent.UserId,
-                    AgentFirstName = p.Agent.FirstName,
-                    AgentLastName = p.Agent.LastName,
-                    AgentEmail = p.Agent.User.Email!,
-                    AgentPhone = p.Agent.Phone,
-                    Images = p.Images
-                        .OrderBy(i => i.SortOrder)
-                        .ThenBy(i => i.Id)
-                        .Select(i => new GetPropertyImageResponseData { Id = i.Id, Url = i.Url })
-                        .ToList()
-                })
+                .ProjectTo<GetPropertyDetailsResponseData>(_mapper.ConfigurationProvider)
                 .FirstOrDefaultAsync();
-        }
-
-        private static void Apply(Property property, SavePropertyRequestData request)
-        {
-            property.Title = request.Title;
-            property.Description = request.Description;
-            property.Price = request.Price;
-            property.Area = request.Area;
-            property.Bedrooms = request.Bedrooms;
-            property.Bathrooms = request.Bathrooms;
-            property.PropertyType = request.PropertyType;
-            property.ListingType = request.ListingType;
-            property.Status = request.Status;
-            property.LocationId = request.LocationId;
-            property.AgentId = request.AgentId;
         }
 
         private static string TooManyImagesMessage()
