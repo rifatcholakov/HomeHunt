@@ -1,5 +1,6 @@
 using AutoMapper;
 using HomeHunt.Data.Models;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data.Properties.Request;
 using HomeHunt.Service.Data.Properties.Response;
 
@@ -34,6 +35,8 @@ namespace HomeHunt.Services.Mapping
                 .ForMember(d => d.Images, o => o.MapFrom(s => s.Images
                     .OrderBy(i => i.SortOrder)
                     .ThenBy(i => i.Id)));
+
+            CreateMap<SearchPropertiesRequestData, PropertySearchCriteria>();
 
             CreateMap<SavePropertyRequestData, Property>()
                 .ForMember(d => d.Id, o => o.Ignore())

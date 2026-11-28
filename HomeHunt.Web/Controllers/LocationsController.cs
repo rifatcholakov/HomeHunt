@@ -24,14 +24,14 @@ namespace HomeHunt.Controllers
 
         public async Task<IActionResult> Index(int page = 1)
         {
-            PagedResponseData<GetAllLocationsResponseData> response = await _locationService.GetAllLocationsAsync(page, DisplayConstants.TablePageSize);
+            PagedResponseData<GetAllLocationsResponseData> response = await _locationService.GetAllLocationsAsync(page, DisplayConstants.TablePageSize, HttpContext.RequestAborted);
 
             return View(_mapper.Map<PagedViewModel<LocationListViewModel>>(response));
         }
 
         public async Task<IActionResult> Details(int id)
         {
-            GetLocationDetailsResponseData? location = await _locationService.GetLocationDetailsAsync(id);
+            GetLocationDetailsResponseData? location = await _locationService.GetLocationDetailsAsync(id, HttpContext.RequestAborted);
 
             if (location == null)
             {
@@ -56,13 +56,13 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            if (await _locationService.LocationExistsAsync(model.City, model.Neighborhood))
+            if (await _locationService.LocationExistsAsync(model.City, model.Neighborhood, cancellationToken: HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(nameof(model.Neighborhood), AlreadyExistsMessage);
                 return View(model);
             }
 
-            string? cityOfPostalCode = await _locationService.GetCityByPostalCodeAsync(model.PostalCode);
+            string? cityOfPostalCode = await _locationService.GetCityByPostalCodeAsync(model.PostalCode, cancellationToken: HttpContext.RequestAborted);
 
             if (cityOfPostalCode != null && !string.Equals(cityOfPostalCode, model.City, StringComparison.OrdinalIgnoreCase))
             {
@@ -70,7 +70,13 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            await _locationService.CreateLocationAsync(_mapper.Map<SaveLocationRequestData>(model));
+            OperationResponseData result = await _locationService.CreateLocationAsync(_mapper.Map<SaveLocationRequestData>(model), HttpContext.RequestAborted);
+
+            if (!result.Succeeded)
+            {
+                AddErrors(result, nameof(model.Neighborhood));
+                return View(model);
+            }
 
             TempData[TempDataKeys.SuccessMessage] = CreatedMessage;
             return RedirectToAction(nameof(Index));
@@ -79,7 +85,7 @@ namespace HomeHunt.Controllers
         [Authorize(Policy = Policies.CanManageLocations)]
         public async Task<IActionResult> Delete(int id)
         {
-            GetLocationDetailsResponseData? location = await _locationService.GetLocationDetailsAsync(id);
+            GetLocationDetailsResponseData? location = await _locationService.GetLocationDetailsAsync(id, HttpContext.RequestAborted);
 
             if (location == null)
             {
@@ -93,7 +99,7 @@ namespace HomeHunt.Controllers
         [HttpPost, ActionName("Delete")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            bool deleted = await _locationService.DeleteLocationAsync(id);
+            bool deleted = await _locationService.DeleteLocationAsync(id, HttpContext.RequestAborted);
 
             if (!deleted)
             {
@@ -107,7 +113,7 @@ namespace HomeHunt.Controllers
         [Authorize(Policy = Policies.CanManageLocations)]
         public async Task<IActionResult> Edit(int id)
         {
-            GetLocationForEditResponseData? location = await _locationService.GetLocationForEditAsync(id);
+            GetLocationForEditResponseData? location = await _locationService.GetLocationForEditAsync(id, HttpContext.RequestAborted);
 
             if (location == null)
             {
@@ -131,13 +137,13 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            if (await _locationService.LocationExistsAsync(model.City, model.Neighborhood, id))
+            if (await _locationService.LocationExistsAsync(model.City, model.Neighborhood, id, cancellationToken: HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(nameof(model.Neighborhood), AlreadyExistsMessage);
                 return View(model);
             }
 
-            string? cityOfPostalCode = await _locationService.GetCityByPostalCodeAsync(model.PostalCode, id);
+            string? cityOfPostalCode = await _locationService.GetCityByPostalCodeAsync(model.PostalCode, id, HttpContext.RequestAborted);
 
             if (cityOfPostalCode != null && !string.Equals(cityOfPostalCode, model.City, StringComparison.OrdinalIgnoreCase))
             {
@@ -145,15 +151,29 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            bool updated = await _locationService.UpdateLocationAsync(id, _mapper.Map<SaveLocationRequestData>(model));
+            OperationResponseData result = await _locationService.UpdateLocationAsync(id, _mapper.Map<SaveLocationRequestData>(model), HttpContext.RequestAborted);
 
-            if (!updated)
+            if (result.NotFound)
             {
                 return NotFound();
             }
 
+            if (!result.Succeeded)
+            {
+                AddErrors(result, nameof(model.Neighborhood));
+                return View(model);
+            }
+
             TempData[TempDataKeys.SuccessMessage] = UpdatedMessage;
             return RedirectToAction(nameof(Details), new { id });
+        }
+
+        private void AddErrors(OperationResponseData result, string field)
+        {
+            foreach (string error in result.Errors)
+            {
+                ModelState.AddModelError(field, error);
+            }
         }
     }
 }

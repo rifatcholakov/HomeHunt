@@ -22,7 +22,7 @@ namespace HomeHunt.Controllers
 
         public async Task<IActionResult> Index()
         {
-            IEnumerable<GetPropertiesResponseData> response = await _favoriteService.GetFavoritePropertiesAsync(GetUserId());
+            IEnumerable<GetPropertiesResponseData> response = await _favoriteService.GetFavoritePropertiesAsync(GetUserId(), HttpContext.RequestAborted);
 
             return View(_mapper.Map<List<PropertyListViewModel>>(response));
         }
@@ -30,7 +30,7 @@ namespace HomeHunt.Controllers
         [HttpPost]
         public async Task<IActionResult> Add(int propertyId, string? returnUrl)
         {
-            bool added = await _favoriteService.AddFavoriteAsync(GetUserId(), propertyId);
+            bool added = await _favoriteService.AddFavoriteAsync(GetUserId(), propertyId, HttpContext.RequestAborted);
 
             if (!added)
             {
@@ -43,7 +43,7 @@ namespace HomeHunt.Controllers
         [HttpPost]
         public async Task<IActionResult> Remove(int propertyId, string? returnUrl)
         {
-            await _favoriteService.RemoveFavoriteAsync(GetUserId(), propertyId);
+            await _favoriteService.RemoveFavoriteAsync(GetUserId(), propertyId, HttpContext.RequestAborted);
 
             return RedirectBack(returnUrl);
         }

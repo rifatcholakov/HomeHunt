@@ -2,6 +2,7 @@ using AutoMapper;
 using HomeHunt.Common;
 using HomeHunt.Common.Enums;
 using HomeHunt.Data.Models;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data.Locations.Request;
 using HomeHunt.Service.Data.Locations.Response;
 
@@ -26,6 +27,8 @@ namespace HomeHunt.Services.Mapping
                 .ForMember(d => d.Text, o => o.MapFrom(s => s.City + ", " + s.Neighborhood));
 
             CreateMap<Location, GetLocationForEditResponseData>();
+
+            CreateMap<CityPropertyCount, GetCityCountsResponseData>();
 
             CreateMap<SaveLocationRequestData, Location>()
                 .ForMember(d => d.City, o => o.MapFrom(s => Helpers.CapitalizeFirstLetter(s.City)))

@@ -24,14 +24,14 @@ namespace HomeHunt.Controllers
 
         public async Task<IActionResult> Index(int page = 1)
         {
-            PagedResponseData<GetAllAgentsResponseData> response = await _agentService.GetAllAgentsAsync(page, DisplayConstants.TablePageSize);
+            PagedResponseData<GetAllAgentsResponseData> response = await _agentService.GetAllAgentsAsync(page, DisplayConstants.TablePageSize, HttpContext.RequestAborted);
 
             return View(_mapper.Map<PagedViewModel<AgentListViewModel>>(response));
         }
 
         public async Task<IActionResult> Details(int id)
         {
-            GetAgentDetailsResponseData? agent = await _agentService.GetAgentDetailsAsync(id);
+            GetAgentDetailsResponseData? agent = await _agentService.GetAgentDetailsAsync(id, HttpContext.RequestAborted);
 
             if (agent == null)
             {
@@ -44,7 +44,7 @@ namespace HomeHunt.Controllers
         [Authorize(Policy = Policies.CanManageAgents)]
         public async Task<IActionResult> Edit(int id)
         {
-            GetAgentForEditResponseData? agent = await _agentService.GetAgentForEditAsync(id);
+            GetAgentForEditResponseData? agent = await _agentService.GetAgentForEditAsync(id, HttpContext.RequestAborted);
 
             if (agent == null)
             {
@@ -68,7 +68,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            if (await _agentService.PhoneExistsAsync(model.Phone, id))
+            if (await _agentService.PhoneExistsAsync(model.Phone, id, HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(nameof(model.Phone), PhoneTakenMessage);
             }
@@ -78,11 +78,21 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            bool updated = await _agentService.UpdateAgentAsync(id, _mapper.Map<AgentProfileRequestData>(model));
+            OperationResponseData result = await _agentService.UpdateAgentAsync(id, _mapper.Map<AgentProfileRequestData>(model), HttpContext.RequestAborted);
 
-            if (!updated)
+            if (result.NotFound)
             {
                 return NotFound();
+            }
+
+            if (!result.Succeeded)
+            {
+                foreach (string error in result.Errors)
+                {
+                    ModelState.AddModelError(nameof(model.Phone), error);
+                }
+
+                return View(model);
             }
 
             TempData[TempDataKeys.SuccessMessage] = UpdatedMessage;
@@ -92,7 +102,7 @@ namespace HomeHunt.Controllers
         [Authorize(Policy = Policies.CanManageAgents)]
         public async Task<IActionResult> Delete(int id)
         {
-            GetAgentDetailsResponseData? agent = await _agentService.GetAgentDetailsAsync(id);
+            GetAgentDetailsResponseData? agent = await _agentService.GetAgentDetailsAsync(id, HttpContext.RequestAborted);
 
             if (agent == null)
             {
@@ -106,7 +116,7 @@ namespace HomeHunt.Controllers
         [HttpPost, ActionName("Delete")]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
-            bool deleted = await _agentService.DeleteAgentAsync(id);
+            bool deleted = await _agentService.DeleteAgentAsync(id, HttpContext.RequestAborted);
 
             if (!deleted)
             {
@@ -132,12 +142,12 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            if (await _agentService.EmailExistsAsync(model.Email))
+            if (await _agentService.EmailExistsAsync(model.Email, HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(nameof(model.Email), EmailExistsMessage);
             }
 
-            if (await _agentService.PhoneExistsAsync(model.Phone))
+            if (await _agentService.PhoneExistsAsync(model.Phone, cancellationToken: HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(nameof(model.Phone), PhoneTakenMessage);
             }
@@ -147,7 +157,7 @@ namespace HomeHunt.Controllers
                 return View(model);
             }
 
-            OperationResponseData result = await _agentService.CreateAgentAsync(_mapper.Map<CreateAgentRequestData>(model));
+            OperationResponseData result = await _agentService.CreateAgentAsync(_mapper.Map<CreateAgentRequestData>(model), HttpContext.RequestAborted);
 
             if (!result.Succeeded)
             {

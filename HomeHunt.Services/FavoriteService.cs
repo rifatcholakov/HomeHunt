@@ -1,42 +1,37 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
-using HomeHunt.Data;
 using HomeHunt.Data.Models;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data.Favorites;
 using HomeHunt.Service.Data.Properties.Response;
-using Microsoft.EntityFrameworkCore;
 
 namespace HomeHunt.Services
 {
     public class FavoriteService : IFavoriteService
     {
-        private readonly ApplicationDbContext _context;
-        private readonly IMapper _mapper;
+        private readonly IFavoriteRepository _favorites;
+        private readonly IPropertyRepository _properties;
+        private readonly IUnitOfWork _unitOfWork;
 
-        public FavoriteService(ApplicationDbContext context, IMapper mapper)
+        public FavoriteService(IFavoriteRepository favorites, IPropertyRepository properties, IUnitOfWork unitOfWork)
         {
-            _context = context;
-            _mapper = mapper;
+            _favorites = favorites;
+            _properties = properties;
+            _unitOfWork = unitOfWork;
         }
 
-        public async Task<bool> AddFavoriteAsync(string userId, int propertyId)
+        public async Task<bool> AddFavoriteAsync(string userId, int propertyId, CancellationToken cancellationToken = default)
         {
-            bool propertyExists = await _context.Properties.AnyAsync(p => p.Id == propertyId);
-
-            if (!propertyExists)
+            if (!await _properties.ExistsAsync(propertyId, cancellationToken))
             {
                 return false;
             }
 
-            bool alreadyFavorite = await _context.Favorites
-                .AnyAsync(f => f.UserId == userId && f.PropertyId == propertyId);
-
-            if (alreadyFavorite)
+            if (await _favorites.ExistsAsync(userId, propertyId, cancellationToken))
             {
                 return true;
             }
 
-            _context.Favorites.Add(new FavoriteProperty
+            _favorites.Add(new FavoriteProperty
             {
                 UserId = userId,
                 PropertyId = propertyId,
@@ -45,9 +40,9 @@ namespace HomeHunt.Services
 
             try
             {
-                await _context.SaveChangesAsync();
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException)
+            catch (DataUpdateException ex) when (ex.IsDuplicate)
             {
                 return true;
             }
@@ -55,39 +50,29 @@ namespace HomeHunt.Services
             return true;
         }
 
-        public async Task RemoveFavoriteAsync(string userId, int propertyId)
+        public async Task RemoveFavoriteAsync(string userId, int propertyId, CancellationToken cancellationToken = default)
         {
-            FavoriteProperty? favorite = await _context.Favorites.FindAsync(userId, propertyId);
+            FavoriteProperty? favorite = await _favorites.FindAsync(userId, propertyId, cancellationToken);
 
             if (favorite == null)
             {
                 return;
             }
 
-            _context.Favorites.Remove(favorite);
-            await _context.SaveChangesAsync();
+            _favorites.Remove(favorite);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        public async Task<HashSet<int>> GetFavoritePropertyIdsAsync(string userId)
+        public async Task<HashSet<int>> GetFavoritePropertyIdsAsync(string userId, CancellationToken cancellationToken = default)
         {
-            List<int> ids = await _context.Favorites
-                .AsNoTracking()
-                .Where(f => f.UserId == userId)
-                .Select(f => f.PropertyId)
-                .ToListAsync();
+            List<int> ids = await _favorites.GetPropertyIdsAsync(userId, cancellationToken);
 
             return ids.ToHashSet();
         }
 
-        public async Task<IEnumerable<GetPropertiesResponseData>> GetFavoritePropertiesAsync(string userId)
+        public async Task<IEnumerable<GetPropertiesResponseData>> GetFavoritePropertiesAsync(string userId, CancellationToken cancellationToken = default)
         {
-            return await _context.Favorites
-                .AsNoTracking()
-                .Where(f => f.UserId == userId)
-                .OrderByDescending(f => f.CreatedOn)
-                .Select(f => f.Property)
-                .ProjectTo<GetPropertiesResponseData>(_mapper.ConfigurationProvider)
-                .ToListAsync();
+            return await _favorites.GetPropertiesAsync<GetPropertiesResponseData>(userId, cancellationToken);
         }
     }
 }

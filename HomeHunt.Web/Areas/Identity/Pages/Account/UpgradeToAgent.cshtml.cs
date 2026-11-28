@@ -66,7 +66,7 @@ namespace HomeHunt.Areas.Identity.Pages.Account
             Email = User.Identity?.Name ?? string.Empty;
             ModelState.Remove($"{nameof(Input)}.{nameof(Input.Email)}");
 
-            if (await _agentService.PhoneExistsAsync(Input.Phone))
+            if (await _agentService.PhoneExistsAsync(Input.Phone, cancellationToken: HttpContext.RequestAborted))
             {
                 ModelState.AddModelError($"{nameof(Input)}.{nameof(Input.Phone)}", PhoneTakenMessage);
             }
@@ -79,7 +79,7 @@ namespace HomeHunt.Areas.Identity.Pages.Account
             UpgradeToAgentRequestData request = _mapper.Map<UpgradeToAgentRequestData>(Input);
             request.UserId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
 
-            OperationResponseData result = await _agentService.UpgradeToAgentAsync(request);
+            OperationResponseData result = await _agentService.UpgradeToAgentAsync(request, HttpContext.RequestAborted);
 
             if (!result.Succeeded)
             {

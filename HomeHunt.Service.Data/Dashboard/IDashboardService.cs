@@ -4,6 +4,6 @@ namespace HomeHunt.Service.Data.Dashboard
 {
     public interface IDashboardService
     {
-        Task<GetDashboardResponseData> GetDashboardAsync();
+        Task<GetDashboardResponseData> GetDashboardAsync(CancellationToken cancellationToken = default);
     }
 }

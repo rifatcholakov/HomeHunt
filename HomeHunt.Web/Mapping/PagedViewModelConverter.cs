@@ -1,3 +1,4 @@
+using HomeHunt.Common;
 using AutoMapper;
 using HomeHunt.Service.Data;
 using HomeHunt.ViewModels;

@@ -43,7 +43,7 @@ namespace HomeHunt.ViewComponents
                 return cached;
             }
 
-            HashSet<int> favoriteIds = await _favoriteService.GetFavoritePropertyIdsAsync(userId);
+            HashSet<int> favoriteIds = await _favoriteService.GetFavoritePropertyIdsAsync(userId, HttpContext.RequestAborted);
             HttpContext.Items[FavoriteIdsItemKey] = favoriteIds;
 
             return favoriteIds;

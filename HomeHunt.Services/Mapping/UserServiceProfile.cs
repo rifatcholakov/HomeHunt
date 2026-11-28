@@ -1,6 +1,8 @@
 using AutoMapper;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data.Agents.Request;
 using HomeHunt.Service.Data.Users.Request;
+using HomeHunt.Service.Data.Users.Response;
 
 namespace HomeHunt.Services.Mapping
 {
@@ -9,6 +11,9 @@ namespace HomeHunt.Services.Mapping
         public UserServiceProfile()
         {
             CreateMap<ChangeUserRoleRequestData, UpgradeToAgentRequestData>();
+
+            CreateMap<UserSummary, GetUserResponseData>()
+                .ForMember(d => d.Roles, o => o.Ignore());
         }
     }
 }

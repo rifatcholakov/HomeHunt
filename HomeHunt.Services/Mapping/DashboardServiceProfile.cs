@@ -1,5 +1,6 @@
 using AutoMapper;
 using HomeHunt.Data.Models;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data.Dashboard.Response;
 
 namespace HomeHunt.Services.Mapping
@@ -13,6 +14,8 @@ namespace HomeHunt.Services.Mapping
 
             CreateMap<Agent, GetDashboardAgentResponseData>()
                 .ForMember(d => d.PropertyCount, o => o.MapFrom(s => s.Properties.Count));
+
+            CreateMap<PropertyStatusCount, GetStatusCountResponseData>();
         }
     }
 }

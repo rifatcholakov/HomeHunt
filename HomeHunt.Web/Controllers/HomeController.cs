@@ -25,15 +25,15 @@ namespace HomeHunt.Controllers
 
         public async Task<IActionResult> Index()
         {
-            IEnumerable<GetPropertiesResponseData> recentProperties = await _propertyService.GetRecentPropertiesAsync(RecentPropertiesCount);
-            IEnumerable<string> cities = await _locationService.GetCitiesAsync();
-            IEnumerable<GetCityCountsResponseData> cityCounts = await _locationService.GetCityCountsAsync();
+            IEnumerable<GetPropertiesResponseData> recentProperties = await _propertyService.GetRecentPropertiesAsync(RecentPropertiesCount, HttpContext.RequestAborted);
+            IEnumerable<string> cities = await _locationService.GetCitiesAsync(HttpContext.RequestAborted);
+            IEnumerable<GetCityCountsResponseData> cityCounts = await _locationService.GetCityCountsAsync(HttpContext.RequestAborted);
 
             HomeViewModel model = new HomeViewModel
             {
-                AvailableCount = await _propertyService.CountAvailablePropertiesAsync(),
-                ForSaleCount = await _propertyService.CountAvailablePropertiesForSaleAsync(),
-                ForRentCount = await _propertyService.CountAvailablePropertiesForRentAsync(),
+                AvailableCount = await _propertyService.CountAvailablePropertiesAsync(HttpContext.RequestAborted),
+                ForSaleCount = await _propertyService.CountAvailablePropertiesForSaleAsync(HttpContext.RequestAborted),
+                ForRentCount = await _propertyService.CountAvailablePropertiesForRentAsync(HttpContext.RequestAborted),
                 RecentProperties = _mapper.Map<List<PropertyListViewModel>>(recentProperties),
                 Cities = cities.ToList(),
                 CityCounts = _mapper.Map<List<CityCountViewModel>>(cityCounts)

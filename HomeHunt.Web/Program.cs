@@ -1,6 +1,7 @@
 using HomeHunt.Authorization;
 using HomeHunt.Common;
 using HomeHunt.Data;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Security;
 using HomeHunt.Service.Data.Agents;
 using HomeHunt.Service.Data.Dashboard;
@@ -70,6 +71,8 @@ namespace HomeHunt
                 options => options.LicenseKey = builder.Configuration["AutoMapper:LicenseKey"],
                 typeof(Program).Assembly,
                 typeof(PropertyService).Assembly);
+
+            builder.Services.AddRepositories();
 
             builder.Services.AddScoped<IPropertyService, PropertyService>();
             builder.Services.AddScoped<ILocationService, LocationService>();

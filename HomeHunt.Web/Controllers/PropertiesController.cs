@@ -47,7 +47,7 @@ namespace HomeHunt.Controllers
                 ModelState.AddModelError(nameof(searchModel.MinPrice), MinPriceGreaterThanMaxMessage);
             }
 
-            IEnumerable<string> cities = await _locationService.GetCitiesAsync();
+            IEnumerable<string> cities = await _locationService.GetCitiesAsync(HttpContext.RequestAborted);
             searchModel.Cities = cities.ToList();
 
             if (ModelState.IsValid)
@@ -67,7 +67,7 @@ namespace HomeHunt.Controllers
 
         public async Task<IActionResult> Details(int id)
         {
-            GetPropertyDetailsResponseData? property = await _propertyService.GetPropertyDetailsAsync(id);
+            GetPropertyDetailsResponseData? property = await _propertyService.GetPropertyDetailsAsync(id, HttpContext.RequestAborted);
 
             if (property == null)
             {
@@ -145,7 +145,7 @@ namespace HomeHunt.Controllers
                 return denied;
             }
 
-            GetPropertyForEditResponseData? property = await _propertyService.GetPropertyForEditAsync(id);
+            GetPropertyForEditResponseData? property = await _propertyService.GetPropertyForEditAsync(id, HttpContext.RequestAborted);
 
             if (property == null)
             {
@@ -218,7 +218,7 @@ namespace HomeHunt.Controllers
                 return denied;
             }
 
-            GetPropertyDetailsResponseData? property = await _propertyService.GetPropertyDetailsAsync(id);
+            GetPropertyDetailsResponseData? property = await _propertyService.GetPropertyDetailsAsync(id, HttpContext.RequestAborted);
 
             if (property == null)
             {
@@ -252,12 +252,12 @@ namespace HomeHunt.Controllers
 
         private async Task ValidateFormAsync(PropertyFormViewModel model)
         {
-            if (model.LocationId != null && !await _locationService.LocationExistsAsync(model.LocationId.Value))
+            if (model.LocationId != null && !await _locationService.LocationExistsAsync(model.LocationId.Value, HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(nameof(model.LocationId), LocationInvalidMessage);
             }
 
-            if (model.AgentId != null && !await _agentService.AgentExistsAsync(model.AgentId.Value))
+            if (model.AgentId != null && !await _agentService.AgentExistsAsync(model.AgentId.Value, HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(nameof(model.AgentId), AgentInvalidMessage);
             }
@@ -278,14 +278,14 @@ namespace HomeHunt.Controllers
 
         private async Task LoadExistingImagesAsync(PropertyFormViewModel model)
         {
-            GetPropertyForEditResponseData? property = await _propertyService.GetPropertyForEditAsync(model.Id);
+            GetPropertyForEditResponseData? property = await _propertyService.GetPropertyForEditAsync(model.Id, HttpContext.RequestAborted);
 
             model.Images = _mapper.Map<List<PropertyImageViewModel>>(property?.Images ?? new List<GetPropertyImageResponseData>());
         }
 
         private async Task<IActionResult?> CheckCanModifyAsync(int propertyId)
         {
-            string? ownerUserId = await _propertyService.GetOwnerUserIdAsync(propertyId);
+            string? ownerUserId = await _propertyService.GetOwnerUserIdAsync(propertyId, HttpContext.RequestAborted);
 
             if (ownerUserId == null)
             {
@@ -304,7 +304,7 @@ namespace HomeHunt.Controllers
                 return true;
             }
 
-            int? ownAgentId = await _agentService.GetAgentIdByUserIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
+            int? ownAgentId = await _agentService.GetAgentIdByUserIdAsync(User.FindFirstValue(ClaimTypes.NameIdentifier)!, HttpContext.RequestAborted);
 
             if (ownAgentId == null)
             {
@@ -321,9 +321,9 @@ namespace HomeHunt.Controllers
         {
             model.CanChooseAgent = User.IsInRole(Roles.Administrator);
 
-            IEnumerable<GetLocationOptionsResponseData> locations = await _locationService.GetLocationOptionsAsync();
+            IEnumerable<GetLocationOptionsResponseData> locations = await _locationService.GetLocationOptionsAsync(HttpContext.RequestAborted);
             IEnumerable<GetAgentOptionsResponseData> agents = model.CanChooseAgent
-                ? await _agentService.GetAgentOptionsAsync()
+                ? await _agentService.GetAgentOptionsAsync(HttpContext.RequestAborted)
                 : Enumerable.Empty<GetAgentOptionsResponseData>();
 
             model.Locations = _mapper.Map<List<SelectListItem>>(locations);

@@ -1,121 +1,61 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
-using HomeHunt.Data;
-using HomeHunt.Data.Models;
+using HomeHunt.Common;
 using HomeHunt.Common.Enums;
-using Microsoft.EntityFrameworkCore;
+using HomeHunt.Data.Models;
+using HomeHunt.Data.Repositories;
+using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Properties;
 using HomeHunt.Service.Data.Properties.Request;
 using HomeHunt.Service.Data.Properties.Response;
-using HomeHunt.Common;
-using HomeHunt.Service.Data;
 using static HomeHunt.Common.ValidationConstants.Property;
 
 namespace HomeHunt.Services
 {
     public class PropertyService : IPropertyService
     {
-        private readonly ApplicationDbContext _context;
+        private readonly IPropertyRepository _properties;
+        private readonly IRepository<PropertyImage> _propertyImages;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IPropertyImageManager _images;
         private readonly IMapper _mapper;
 
-        public PropertyService(ApplicationDbContext context, IPropertyImageManager images, IMapper mapper)
+        public PropertyService(
+            IPropertyRepository properties,
+            IRepository<PropertyImage> propertyImages,
+            IUnitOfWork unitOfWork,
+            IPropertyImageManager images,
+            IMapper mapper)
         {
-            _context = context;
+            _properties = properties;
+            _propertyImages = propertyImages;
+            _unitOfWork = unitOfWork;
             _images = images;
             _mapper = mapper;
         }
 
-        public async Task<PagedResponseData<GetPropertiesResponseData>> SearchPropertiesAsync(SearchPropertiesRequestData request)
+        public async Task<PagedResponseData<GetPropertiesResponseData>> SearchPropertiesAsync(SearchPropertiesRequestData request, CancellationToken cancellationToken = default)
         {
-            IQueryable<Property> query = _context.Properties.AsNoTracking();
-
-            if (!string.IsNullOrWhiteSpace(request.City))
-            {
-                query = query.Where(p => p.Location.City == request.City);
-            }
-
-            if (request.PropertyType.HasValue)
-            {
-                query = query.Where(p => p.PropertyType == request.PropertyType.Value);
-            }
-
-            if (request.ListingType.HasValue)
-            {
-                query = query.Where(p => p.ListingType == request.ListingType.Value);
-            }
-
-            if (request.MinPrice.HasValue)
-            {
-                query = query.Where(p => p.Price >= request.MinPrice.Value);
-            }
-
-            if (request.MaxPrice.HasValue)
-            {
-                query = query.Where(p => p.Price <= request.MaxPrice.Value);
-            }
-
-            if (request.MinBedrooms.HasValue)
-            {
-                query = query.Where(p => p.Bedrooms >= request.MinBedrooms.Value);
-            }
-
-            if (request.MinArea.HasValue)
-            {
-                query = query.Where(p => p.Area >= request.MinArea.Value);
-            }
-
-            IOrderedQueryable<Property> orderedQuery;
-
-            if (request.SortBy == SortOptions.PriceAsc)
-            {
-                orderedQuery = query.OrderBy(p => p.Price);
-            }
-            else if (request.SortBy == SortOptions.PriceDesc)
-            {
-                orderedQuery = query.OrderByDescending(p => p.Price);
-            }
-            else if (request.SortBy == SortOptions.Area)
-            {
-                orderedQuery = query.OrderByDescending(p => p.Area);
-            }
-            else
-            {
-                orderedQuery = query.OrderByDescending(p => p.CreatedOn);
-            }
-
-            return await orderedQuery
-                .ThenBy(p => p.Id)
-                .ProjectTo<GetPropertiesResponseData>(_mapper.ConfigurationProvider)
-                .ToPagedAsync(request.Page, request.PageSize);
+            return await _properties.SearchAsync<GetPropertiesResponseData>(_mapper.Map<PropertySearchCriteria>(request), cancellationToken);
         }
 
-        public async Task<IEnumerable<GetPropertiesResponseData>> GetRecentPropertiesAsync(int count)
+        public async Task<IEnumerable<GetPropertiesResponseData>> GetRecentPropertiesAsync(int count, CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .AsNoTracking()
-                .OrderByDescending(p => p.CreatedOn)
-                .Take(count)
-                .ProjectTo<GetPropertiesResponseData>(_mapper.ConfigurationProvider)
-                .ToListAsync();
+            return await _properties.GetRecentAsync<GetPropertiesResponseData>(count, cancellationToken);
         }
 
-        public async Task<int> CountAvailablePropertiesAsync()
+        public async Task<int> CountAvailablePropertiesAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .CountAsync(p => p.Status == PropertyStatus.Available);
+            return await _properties.CountAsync(PropertyStatus.Available, null, cancellationToken);
         }
 
-        public async Task<int> CountAvailablePropertiesForSaleAsync()
+        public async Task<int> CountAvailablePropertiesForSaleAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .CountAsync(p => p.Status == PropertyStatus.Available && p.ListingType == ListingType.Sale);
+            return await _properties.CountAsync(PropertyStatus.Available, ListingType.Sale, cancellationToken);
         }
 
-        public async Task<int> CountAvailablePropertiesForRentAsync()
+        public async Task<int> CountAvailablePropertiesForRentAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .CountAsync(p => p.Status == PropertyStatus.Available && p.ListingType == ListingType.Rent);
+            return await _properties.CountAsync(PropertyStatus.Available, ListingType.Rent, cancellationToken);
         }
 
         public async Task<OperationResponseData> CreatePropertyAsync(SavePropertyRequestData request, CancellationToken cancellationToken = default)
@@ -145,7 +85,7 @@ namespace HomeHunt.Services
                 property.Images.Add(image);
             }
 
-            _context.Properties.Add(property);
+            _properties.Add(property);
 
             await SaveOrRollBackUploadsAsync(uploaded.Images, cancellationToken);
 
@@ -153,22 +93,16 @@ namespace HomeHunt.Services
             return response;
         }
 
-        public async Task<GetPropertyForEditResponseData?> GetPropertyForEditAsync(int id)
+        public async Task<GetPropertyForEditResponseData?> GetPropertyForEditAsync(int id, CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .AsNoTracking()
-                .Where(p => p.Id == id)
-                .ProjectTo<GetPropertyForEditResponseData>(_mapper.ConfigurationProvider)
-                .FirstOrDefaultAsync();
+            return await _properties.GetAsync<GetPropertyForEditResponseData>(id, cancellationToken);
         }
 
         public async Task<OperationResponseData> UpdatePropertyAsync(int id, UpdatePropertyRequestData request, CancellationToken cancellationToken = default)
         {
             OperationResponseData response = new OperationResponseData();
 
-            Property? property = await _context.Properties
-                .Include(p => p.Images)
-                .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            Property? property = await _properties.FindWithImagesAsync(id, cancellationToken);
 
             if (property == null)
             {
@@ -199,7 +133,7 @@ namespace HomeHunt.Services
 
             _mapper.Map(request, property);
 
-            _context.PropertyImages.RemoveRange(removed);
+            _propertyImages.Remove(removed);
 
             foreach (PropertyImage image in _images.Arrange(kept, uploaded.Images, request.ImageOrder).Except(kept))
             {
@@ -215,9 +149,7 @@ namespace HomeHunt.Services
 
         public async Task<bool> DeletePropertyAsync(int id, CancellationToken cancellationToken = default)
         {
-            Property? property = await _context.Properties
-                .Include(p => p.Images)
-                .FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
+            Property? property = await _properties.FindWithImagesAsync(id, cancellationToken);
 
             if (property == null)
             {
@@ -226,29 +158,21 @@ namespace HomeHunt.Services
 
             List<PropertyImage> images = property.Images.ToList();
 
-            _context.Properties.Remove(property);
-            await _context.SaveChangesAsync(cancellationToken);
+            _properties.Remove(property);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
             await _images.DeleteFromStorageAsync(images);
 
             return true;
         }
 
-        public async Task<string?> GetOwnerUserIdAsync(int propertyId)
+        public async Task<string?> GetOwnerUserIdAsync(int propertyId, CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .AsNoTracking()
-                .Where(p => p.Id == propertyId)
-                .Select(p => p.Agent.UserId)
-                .FirstOrDefaultAsync();
+            return await _properties.GetOwnerUserIdAsync(propertyId, cancellationToken);
         }
 
-        public async Task<GetPropertyDetailsResponseData?> GetPropertyDetailsAsync(int id)
+        public async Task<GetPropertyDetailsResponseData?> GetPropertyDetailsAsync(int id, CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .AsNoTracking()
-                .Where(p => p.Id == id)
-                .ProjectTo<GetPropertyDetailsResponseData>(_mapper.ConfigurationProvider)
-                .FirstOrDefaultAsync();
+            return await _properties.GetAsync<GetPropertyDetailsResponseData>(id, cancellationToken);
         }
 
         private static string TooManyImagesMessage()
@@ -260,7 +184,7 @@ namespace HomeHunt.Services
         {
             try
             {
-                await _context.SaveChangesAsync(cancellationToken);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
             catch
             {

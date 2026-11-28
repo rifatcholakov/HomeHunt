@@ -1,8 +1,7 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
-using HomeHunt.Data;
+using HomeHunt.Common;
 using HomeHunt.Data.Models;
-using Microsoft.EntityFrameworkCore;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Locations;
 using HomeHunt.Service.Data.Locations.Request;
@@ -12,107 +11,76 @@ namespace HomeHunt.Services
 {
     public class LocationService : ILocationService
     {
-        private readonly ApplicationDbContext _context;
+        private readonly ILocationRepository _locations;
+        private readonly IPropertyRepository _properties;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly IPropertyImageManager _images;
         private readonly IMapper _mapper;
 
-        public LocationService(ApplicationDbContext context, IPropertyImageManager images, IMapper mapper)
+        public LocationService(
+            ILocationRepository locations,
+            IPropertyRepository properties,
+            IUnitOfWork unitOfWork,
+            IPropertyImageManager images,
+            IMapper mapper)
         {
-            _context = context;
+            _locations = locations;
+            _properties = properties;
+            _unitOfWork = unitOfWork;
             _images = images;
             _mapper = mapper;
         }
 
-        public async Task<PagedResponseData<GetAllLocationsResponseData>> GetAllLocationsAsync(int page, int pageSize)
+        public async Task<PagedResponseData<GetAllLocationsResponseData>> GetAllLocationsAsync(int page, int pageSize, CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AsNoTracking()
-                .OrderBy(l => l.City)
-                .ThenBy(l => l.Neighborhood)
-                .ProjectTo<GetAllLocationsResponseData>(_mapper.ConfigurationProvider)
-                .ToPagedAsync(page, pageSize);
+            return await _locations.GetPagedAsync<GetAllLocationsResponseData>(page, pageSize, cancellationToken);
         }
 
-        public async Task<GetLocationDetailsResponseData?> GetLocationDetailsAsync(int id)
+        public async Task<GetLocationDetailsResponseData?> GetLocationDetailsAsync(int id, CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AsNoTracking()
-                .Where(l => l.Id == id)
-                .ProjectTo<GetLocationDetailsResponseData>(_mapper.ConfigurationProvider)
-                .FirstOrDefaultAsync();
+            return await _locations.GetAsync<GetLocationDetailsResponseData>(id, cancellationToken);
         }
 
-        public async Task<IEnumerable<GetCityCountsResponseData>> GetCityCountsAsync()
+        public async Task<IEnumerable<GetCityCountsResponseData>> GetCityCountsAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Properties
-                .AsNoTracking()
-                .GroupBy(p => p.Location.City)
-                .Select(g => new GetCityCountsResponseData
-                {
-                    City = g.Key,
-                    PropertyCount = g.Count()
-                })
-                .OrderByDescending(c => c.PropertyCount)
-                .ThenBy(c => c.City)
-                .ToListAsync();
+            List<CityPropertyCount> counts = await _properties.GetCityCountsAsync(cancellationToken);
+
+            return _mapper.Map<List<GetCityCountsResponseData>>(counts);
         }
 
-        public async Task<bool> LocationExistsAsync(int id)
+        public async Task<bool> LocationExistsAsync(int id, CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AnyAsync(l => l.Id == id);
+            return await _locations.ExistsAsync(id, cancellationToken);
         }
 
-        public async Task<IEnumerable<GetLocationOptionsResponseData>> GetLocationOptionsAsync()
+        public async Task<IEnumerable<GetLocationOptionsResponseData>> GetLocationOptionsAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AsNoTracking()
-                .OrderBy(l => l.City)
-                .ThenBy(l => l.Neighborhood)
-                .ProjectTo<GetLocationOptionsResponseData>(_mapper.ConfigurationProvider)
-                .ToListAsync();
+            return await _locations.GetAllAsync<GetLocationOptionsResponseData>(cancellationToken);
         }
 
-        public async Task<IEnumerable<string>> GetCitiesAsync()
+        public async Task<IEnumerable<string>> GetCitiesAsync(CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AsNoTracking()
-                .Select(l => l.City)
-                .Distinct()
-                .OrderBy(city => city)
-                .ToListAsync();
+            return await _locations.GetCitiesAsync(cancellationToken);
         }
 
-        public async Task<bool> LocationExistsAsync(string city, string neighborhood, int excludeId = 0)
+        public async Task<bool> LocationExistsAsync(string city, string neighborhood, int excludeId = 0, CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AnyAsync(l => l.City == city && l.Neighborhood == neighborhood && l.Id != excludeId);
+            return await _locations.ExistsAsync(city, neighborhood, excludeId, cancellationToken);
         }
 
-        public async Task<string?> GetCityByPostalCodeAsync(string postalCode, int excludeId = 0)
+        public async Task<string?> GetCityByPostalCodeAsync(string postalCode, int excludeId = 0, CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AsNoTracking()
-                .Where(l => l.PostalCode == postalCode && l.Id != excludeId)
-                .Select(l => l.City)
-                .FirstOrDefaultAsync();
+            return await _locations.GetCityByPostalCodeAsync(postalCode, excludeId, cancellationToken);
         }
 
-        public async Task<GetLocationForEditResponseData?> GetLocationForEditAsync(int id)
+        public async Task<GetLocationForEditResponseData?> GetLocationForEditAsync(int id, CancellationToken cancellationToken = default)
         {
-            return await _context.Locations
-                .AsNoTracking()
-                .Where(l => l.Id == id)
-                .ProjectTo<GetLocationForEditResponseData>(_mapper.ConfigurationProvider)
-                .FirstOrDefaultAsync();
+            return await _locations.GetAsync<GetLocationForEditResponseData>(id, cancellationToken);
         }
 
-        public async Task<bool> DeleteLocationAsync(int id)
+        public async Task<bool> DeleteLocationAsync(int id, CancellationToken cancellationToken = default)
         {
-            Location? location = await _context.Locations
-                .Include(l => l.Properties)
-                    .ThenInclude(p => p.Images)
-                .FirstOrDefaultAsync(l => l.Id == id);
+            Location? location = await _locations.FindWithPropertiesAsync(id, cancellationToken);
 
             if (location == null)
             {
@@ -121,36 +89,64 @@ namespace HomeHunt.Services
 
             List<PropertyImage> images = location.Properties.SelectMany(p => p.Images).ToList();
 
-            _context.Properties.RemoveRange(location.Properties);
-            _context.Locations.Remove(location);
-            await _context.SaveChangesAsync();
+            _properties.Remove(location.Properties);
+            _locations.Remove(location);
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
 
             await _images.DeleteFromStorageAsync(images);
 
             return true;
         }
 
-        public async Task<bool> UpdateLocationAsync(int id, SaveLocationRequestData request)
+        public async Task<OperationResponseData> UpdateLocationAsync(int id, SaveLocationRequestData request, CancellationToken cancellationToken = default)
         {
-            Location? location = await _context.Locations.FindAsync(id);
+            OperationResponseData response = new OperationResponseData();
+
+            Location? location = await _locations.FindAsync(id, cancellationToken);
 
             if (location == null)
             {
-                return false;
+                response.NotFound = true;
+                return response;
             }
 
             _mapper.Map(request, location);
 
-            await _context.SaveChangesAsync();
-            return true;
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (DataUpdateException ex) when (ex.IsDuplicate)
+            {
+                response.Errors.Add(Messages.Location.AlreadyExistsMessage);
+                return response;
+            }
+
+            response.Succeeded = true;
+            return response;
         }
 
-        public async Task CreateLocationAsync(SaveLocationRequestData request)
+        public async Task<OperationResponseData> CreateLocationAsync(SaveLocationRequestData request, CancellationToken cancellationToken = default)
         {
+            OperationResponseData response = new OperationResponseData();
+
             Location location = _mapper.Map<Location>(request);
 
-            _context.Locations.Add(location);
-            await _context.SaveChangesAsync();
+            _locations.Add(location);
+
+            try
+            {
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
+            }
+            catch (DataUpdateException ex) when (ex.IsDuplicate)
+            {
+                _locations.Remove(location);
+                response.Errors.Add(Messages.Location.AlreadyExistsMessage);
+                return response;
+            }
+
+            response.Succeeded = true;
+            return response;
         }
     }
 }

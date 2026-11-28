@@ -1,4 +1,4 @@
-namespace HomeHunt.Service.Data
+namespace HomeHunt.Common
 {
     public class PagedResponseData<T>
     {

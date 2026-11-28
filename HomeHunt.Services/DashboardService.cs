@@ -1,10 +1,8 @@
 using AutoMapper;
-using AutoMapper.QueryableExtensions;
 using HomeHunt.Common.Enums;
-using HomeHunt.Data;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data.Dashboard;
 using HomeHunt.Service.Data.Dashboard.Response;
-using Microsoft.EntityFrameworkCore;
 
 namespace HomeHunt.Services
 {
@@ -13,48 +11,44 @@ namespace HomeHunt.Services
         private const int RecentPropertiesCount = 5;
         private const int TopAgentsCount = 5;
 
-        private readonly ApplicationDbContext _context;
+        private readonly IPropertyRepository _properties;
+        private readonly IAgentRepository _agents;
+        private readonly ILocationRepository _locations;
+        private readonly IUserRepository _users;
+        private readonly IFavoriteRepository _favorites;
         private readonly IMapper _mapper;
 
-        public DashboardService(ApplicationDbContext context, IMapper mapper)
+        public DashboardService(
+            IPropertyRepository properties,
+            IAgentRepository agents,
+            ILocationRepository locations,
+            IUserRepository users,
+            IFavoriteRepository favorites,
+            IMapper mapper)
         {
-            _context = context;
+            _properties = properties;
+            _agents = agents;
+            _locations = locations;
+            _users = users;
+            _favorites = favorites;
             _mapper = mapper;
         }
 
-        public async Task<GetDashboardResponseData> GetDashboardAsync()
+        public async Task<GetDashboardResponseData> GetDashboardAsync(CancellationToken cancellationToken = default)
         {
             return new GetDashboardResponseData
             {
-                PropertyCount = await _context.Properties.CountAsync(),
-                AvailablePropertyCount = await _context.Properties.CountAsync(p => p.Status == PropertyStatus.Available),
-                AgentCount = await _context.Agents.CountAsync(),
-                LocationCount = await _context.Locations.CountAsync(),
-                UserCount = await _context.Users.CountAsync(),
-                FavoriteCount = await _context.Favorites.CountAsync(),
-                ForSaleCount = await _context.Properties.CountAsync(p => p.ListingType == ListingType.Sale),
-                ForRentCount = await _context.Properties.CountAsync(p => p.ListingType == ListingType.Rent),
-                StatusCounts = await _context.Properties
-                    .GroupBy(p => p.Status)
-                    .Select(g => new GetStatusCountResponseData
-                    {
-                        Status = g.Key,
-                        Count = g.Count()
-                    })
-                    .ToListAsync(),
-                RecentProperties = await _context.Properties
-                    .AsNoTracking()
-                    .OrderByDescending(p => p.CreatedOn)
-                    .Take(RecentPropertiesCount)
-                    .ProjectTo<GetDashboardPropertyResponseData>(_mapper.ConfigurationProvider)
-                    .ToListAsync(),
-                TopAgents = await _context.Agents
-                    .AsNoTracking()
-                    .OrderByDescending(a => a.Properties.Count)
-                    .ThenBy(a => a.FirstName)
-                    .Take(TopAgentsCount)
-                    .ProjectTo<GetDashboardAgentResponseData>(_mapper.ConfigurationProvider)
-                    .ToListAsync()
+                PropertyCount = await _properties.CountAsync(cancellationToken),
+                AvailablePropertyCount = await _properties.CountAsync(PropertyStatus.Available, null, cancellationToken),
+                AgentCount = await _agents.CountAsync(cancellationToken),
+                LocationCount = await _locations.CountAsync(cancellationToken),
+                UserCount = await _users.CountAsync(cancellationToken),
+                FavoriteCount = await _favorites.CountAsync(cancellationToken),
+                ForSaleCount = await _properties.CountAsync(null, ListingType.Sale, cancellationToken),
+                ForRentCount = await _properties.CountAsync(null, ListingType.Rent, cancellationToken),
+                StatusCounts = _mapper.Map<List<GetStatusCountResponseData>>(await _properties.GetStatusCountsAsync(cancellationToken)),
+                RecentProperties = await _properties.GetRecentAsync<GetDashboardPropertyResponseData>(RecentPropertiesCount, cancellationToken),
+                TopAgents = await _agents.GetTopAsync<GetDashboardAgentResponseData>(TopAgentsCount, cancellationToken)
             };
         }
     }

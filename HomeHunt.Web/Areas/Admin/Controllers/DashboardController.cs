@@ -19,7 +19,7 @@ namespace HomeHunt.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index()
         {
-            GetDashboardResponseData response = await _dashboardService.GetDashboardAsync();
+            GetDashboardResponseData response = await _dashboardService.GetDashboardAsync(HttpContext.RequestAborted);
 
             return View(_mapper.Map<DashboardViewModel>(response));
         }

@@ -51,12 +51,12 @@ namespace HomeHunt.Areas.Identity.Pages.Account
                 return Page();
             }
 
-            if (await _agentService.EmailExistsAsync(Input.Email))
+            if (await _agentService.EmailExistsAsync(Input.Email, HttpContext.RequestAborted))
             {
                 ModelState.AddModelError($"{nameof(Input)}.{nameof(Input.Email)}", EmailTakenMessage);
             }
 
-            if (await _agentService.PhoneExistsAsync(Input.Phone))
+            if (await _agentService.PhoneExistsAsync(Input.Phone, cancellationToken: HttpContext.RequestAborted))
             {
                 ModelState.AddModelError($"{nameof(Input)}.{nameof(Input.Phone)}", PhoneTakenMessage);
             }
@@ -66,7 +66,7 @@ namespace HomeHunt.Areas.Identity.Pages.Account
                 return Page();
             }
 
-            OperationResponseData result = await _agentService.CreateAgentAsync(_mapper.Map<CreateAgentRequestData>(Input));
+            OperationResponseData result = await _agentService.CreateAgentAsync(_mapper.Map<CreateAgentRequestData>(Input), HttpContext.RequestAborted);
 
             if (!result.Succeeded)
             {

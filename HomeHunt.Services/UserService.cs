@@ -2,6 +2,7 @@ using AutoMapper;
 using HomeHunt.Common;
 using HomeHunt.Data;
 using HomeHunt.Data.Models;
+using HomeHunt.Data.Repositories;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Agents;
 using HomeHunt.Service.Data.Agents.Request;
@@ -9,58 +10,71 @@ using HomeHunt.Service.Data.Users;
 using HomeHunt.Service.Data.Users.Request;
 using HomeHunt.Service.Data.Users.Response;
 using Microsoft.AspNetCore.Identity;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Storage;
 
 namespace HomeHunt.Services
 {
     public class UserService : IUserService
     {
-        private readonly ApplicationDbContext _context;
+        private readonly IUserRepository _users;
+        private readonly IAgentRepository _agents;
+        private readonly IPropertyRepository _properties;
+        private readonly IUnitOfWork _unitOfWork;
         private readonly UserManager<IdentityUser> _userManager;
         private readonly IAgentService _agentService;
         private readonly IMapper _mapper;
 
-        public UserService(ApplicationDbContext context, UserManager<IdentityUser> userManager, IAgentService agentService, IMapper mapper)
+        public UserService(
+            IUserRepository users,
+            IAgentRepository agents,
+            IPropertyRepository properties,
+            IUnitOfWork unitOfWork,
+            UserManager<IdentityUser> userManager,
+            IAgentService agentService,
+            IMapper mapper)
         {
-            _context = context;
+            _users = users;
+            _agents = agents;
+            _properties = properties;
+            _unitOfWork = unitOfWork;
             _userManager = userManager;
             _agentService = agentService;
             _mapper = mapper;
         }
 
-        public async Task<PagedResponseData<GetUserResponseData>> GetUsersAsync(string? search, int page, int pageSize)
+        public async Task<PagedResponseData<GetUserResponseData>> GetUsersAsync(string? search, int page, int pageSize, CancellationToken cancellationToken = default)
         {
-            IQueryable<GetUserResponseData> query = BuildUsersQuery();
+            PagedResponseData<UserSummary> summaries = await _users.GetPagedAsync(search, page, pageSize, cancellationToken);
 
-            if (!string.IsNullOrWhiteSpace(search))
+            PagedResponseData<GetUserResponseData> response = new PagedResponseData<GetUserResponseData>
             {
-                string term = search.Trim();
-                query = query.Where(u => u.Email.Contains(term));
-            }
+                Items = _mapper.Map<List<GetUserResponseData>>(summaries.Items),
+                TotalCount = summaries.TotalCount,
+                Page = summaries.Page,
+                TotalPages = summaries.TotalPages
+            };
 
-            PagedResponseData<GetUserResponseData> response = await query
-                .OrderBy(u => u.Email)
-                .ToPagedAsync(page, pageSize);
-
-            await LoadRolesAsync(response.Items);
+            await LoadRolesAsync(response.Items, cancellationToken);
 
             return response;
         }
 
-        public async Task<GetUserResponseData?> GetUserAsync(string id)
+        public async Task<GetUserResponseData?> GetUserAsync(string id, CancellationToken cancellationToken = default)
         {
-            GetUserResponseData? user = await BuildUsersQuery().FirstOrDefaultAsync(u => u.Id == id);
+            UserSummary? summary = await _users.GetAsync(id, cancellationToken);
 
-            if (user != null)
+            if (summary == null)
             {
-                await LoadRolesAsync(new List<GetUserResponseData> { user });
+                return null;
             }
+
+            GetUserResponseData user = _mapper.Map<GetUserResponseData>(summary);
+
+            await LoadRolesAsync(new List<GetUserResponseData> { user }, cancellationToken);
 
             return user;
         }
 
-        public async Task<OperationResponseData> ChangeRoleAsync(ChangeUserRoleRequestData request)
+        public async Task<OperationResponseData> ChangeRoleAsync(ChangeUserRoleRequestData request, CancellationToken cancellationToken = default)
         {
             OperationResponseData response = new OperationResponseData();
 
@@ -87,13 +101,13 @@ namespace HomeHunt.Services
                 return response;
             }
 
-            Agent? agent = await _context.Agents.FirstOrDefaultAsync(a => a.UserId == user.Id);
+            Agent? agent = await _agents.FindByUserIdAsync(user.Id, cancellationToken);
 
-            await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync();
+            await using IUnitOfWorkTransaction transaction = await _unitOfWork.BeginTransactionAsync(cancellationToken);
 
             List<string> errors = request.NewRole == Roles.Agent && agent == null
-                ? await PromoteToAgentAsync(user, request)
-                : await ApplyRoleAsync(user, agent, request.NewRole);
+                ? await PromoteToAgentAsync(request, cancellationToken)
+                : await ApplyRoleAsync(user, agent, request.NewRole, cancellationToken);
 
             if (errors.Count > 0)
             {
@@ -108,7 +122,7 @@ namespace HomeHunt.Services
             return response;
         }
 
-        public async Task<OperationResponseData> DeleteUserAsync(string id)
+        public async Task<OperationResponseData> DeleteUserAsync(string id, CancellationToken cancellationToken = default)
         {
             OperationResponseData response = new OperationResponseData();
 
@@ -126,11 +140,11 @@ namespace HomeHunt.Services
                 return response;
             }
 
-            int? agentId = await _agentService.GetAgentIdByUserIdAsync(id);
+            int? agentId = await _agentService.GetAgentIdByUserIdAsync(id, cancellationToken);
 
             if (agentId != null)
             {
-                await _agentService.DeleteAgentAsync(agentId.Value);
+                await _agentService.DeleteAgentAsync(agentId.Value, cancellationToken);
                 response.Succeeded = true;
                 return response;
             }
@@ -147,26 +161,24 @@ namespace HomeHunt.Services
             return response;
         }
 
-        private async Task<List<string>> PromoteToAgentAsync(IdentityUser user, ChangeUserRoleRequestData request)
+        private async Task<List<string>> PromoteToAgentAsync(ChangeUserRoleRequestData request, CancellationToken cancellationToken)
         {
-            OperationResponseData result = await _agentService.UpgradeToAgentAsync(_mapper.Map<UpgradeToAgentRequestData>(request));
+            OperationResponseData result = await _agentService.UpgradeToAgentAsync(_mapper.Map<UpgradeToAgentRequestData>(request), cancellationToken);
 
             return result.Errors.ToList();
         }
 
-        private async Task<List<string>> ApplyRoleAsync(IdentityUser user, Agent? agent, string newRole)
+        private async Task<List<string>> ApplyRoleAsync(IdentityUser user, Agent? agent, string newRole, CancellationToken cancellationToken)
         {
             if (newRole == Roles.User && agent != null)
             {
-                bool hasProperties = await _context.Properties.AnyAsync(p => p.AgentId == agent.Id);
-
-                if (hasProperties)
+                if (await _properties.AgentHasPropertiesAsync(agent.Id, cancellationToken))
                 {
                     return new List<string> { Messages.Admin.AgentHasPropertiesMessage };
                 }
 
-                _context.Agents.Remove(agent);
-                await _context.SaveChangesAsync();
+                _agents.Remove(agent);
+                await _unitOfWork.SaveChangesAsync(cancellationToken);
             }
 
             IdentityResult result = await _userManager.SetSingleRoleAsync(user, newRole);
@@ -174,40 +186,15 @@ namespace HomeHunt.Services
             return result.Errors.Select(e => e.Description).ToList();
         }
 
-        private IQueryable<GetUserResponseData> BuildUsersQuery()
+        private async Task LoadRolesAsync(List<GetUserResponseData> users, CancellationToken cancellationToken)
         {
-            return _context.Users
-                .AsNoTracking()
-                .Select(u => new GetUserResponseData
-                {
-                    Id = u.Id,
-                    Email = u.Email!,
-                    AgentId = _context.Agents
-                        .Where(a => a.UserId == u.Id)
-                        .Select(a => (int?)a.Id)
-                        .FirstOrDefault(),
-                    PropertyCount = _context.Properties.Count(p => p.Agent.UserId == u.Id)
-                });
-        }
-
-        private async Task LoadRolesAsync(List<GetUserResponseData> users)
-        {
-            List<string> userIds = users.Select(u => u.Id).ToList();
-
-            var userRoles = await (
-                from userRole in _context.UserRoles
-                join role in _context.Roles on userRole.RoleId equals role.Id
-                where userIds.Contains(userRole.UserId)
-                select new { userRole.UserId, RoleName = role.Name! })
-                .ToListAsync();
+            Dictionary<string, List<string>> rolesByUser = await _users.GetRoleNamesAsync(users.Select(u => u.Id).ToList(), cancellationToken);
 
             foreach (GetUserResponseData user in users)
             {
-                user.Roles = userRoles
-                    .Where(r => r.UserId == user.Id)
-                    .Select(r => r.RoleName)
-                    .OrderBy(name => name)
-                    .ToList();
+                user.Roles = rolesByUser.TryGetValue(user.Id, out List<string>? roles)
+                    ? roles
+                    : new List<string>();
             }
         }
     }

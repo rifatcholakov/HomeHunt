@@ -29,7 +29,7 @@ namespace HomeHunt.Areas.Admin.Controllers
 
         public async Task<IActionResult> Index(string? search, int page = 1)
         {
-            PagedResponseData<GetUserResponseData> response = await _userService.GetUsersAsync(search, page, DisplayConstants.TablePageSize);
+            PagedResponseData<GetUserResponseData> response = await _userService.GetUsersAsync(search, page, DisplayConstants.TablePageSize, HttpContext.RequestAborted);
 
             UserIndexViewModel model = _mapper.Map<UserIndexViewModel>(response, options => options.Items[MappingItemKeys.CurrentUserId] = CurrentUserId);
             model.Search = search;
@@ -44,7 +44,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return RedirectWithError(CannotChangeOwnAccountMessage);
             }
 
-            GetUserResponseData? user = await _userService.GetUserAsync(id);
+            GetUserResponseData? user = await _userService.GetUserAsync(id, HttpContext.RequestAborted);
 
             if (user == null)
             {
@@ -62,7 +62,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return RedirectWithError(CannotChangeOwnAccountMessage);
             }
 
-            GetUserResponseData? user = await _userService.GetUserAsync(id);
+            GetUserResponseData? user = await _userService.GetUserAsync(id, HttpContext.RequestAborted);
 
             if (user == null)
             {
@@ -81,7 +81,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 ModelState.Remove(InputField(nameof(input.Phone)));
                 ModelState.Remove(InputField(nameof(input.AgencyName)));
             }
-            else if (await _agentService.PhoneExistsAsync(input.Phone))
+            else if (await _agentService.PhoneExistsAsync(input.Phone, cancellationToken: HttpContext.RequestAborted))
             {
                 ModelState.AddModelError(InputField(nameof(input.Phone)), PhoneTakenMessage);
             }
@@ -94,7 +94,7 @@ namespace HomeHunt.Areas.Admin.Controllers
             ChangeUserRoleRequestData request = _mapper.Map<ChangeUserRoleRequestData>(input);
             request.UserId = id;
 
-            OperationResponseData result = await _userService.ChangeRoleAsync(request);
+            OperationResponseData result = await _userService.ChangeRoleAsync(request, HttpContext.RequestAborted);
 
             if (!result.Succeeded)
             {
@@ -117,7 +117,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return RedirectWithError(CannotChangeOwnAccountMessage);
             }
 
-            GetUserResponseData? user = await _userService.GetUserAsync(id);
+            GetUserResponseData? user = await _userService.GetUserAsync(id, HttpContext.RequestAborted);
 
             if (user == null)
             {
@@ -142,7 +142,7 @@ namespace HomeHunt.Areas.Admin.Controllers
                 return RedirectWithError(CannotChangeOwnAccountMessage);
             }
 
-            OperationResponseData result = await _userService.DeleteUserAsync(id);
+            OperationResponseData result = await _userService.DeleteUserAsync(id, HttpContext.RequestAborted);
 
             if (!result.Succeeded)
             {

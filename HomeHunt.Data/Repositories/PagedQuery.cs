@@ -1,13 +1,17 @@
-using HomeHunt.Service.Data;
+using HomeHunt.Common;
 using Microsoft.EntityFrameworkCore;
 
-namespace HomeHunt.Services
+namespace HomeHunt.Data.Repositories
 {
-    public static class QueryableExtensions
+    internal static class PagedQuery
     {
-        public static async Task<PagedResponseData<T>> ToPagedAsync<T>(this IQueryable<T> query, int page, int pageSize)
+        public static async Task<PagedResponseData<T>> ToPagedAsync<T>(
+            this IQueryable<T> query,
+            int page,
+            int pageSize,
+            CancellationToken cancellationToken)
         {
-            int totalCount = await query.CountAsync();
+            int totalCount = await query.CountAsync(cancellationToken);
             int safePageSize = Math.Max(1, pageSize);
             int totalPages = Math.Max(1, (int)Math.Ceiling(totalCount / (double)safePageSize));
             int safePage = Math.Min(Math.Max(1, page), totalPages);
@@ -15,7 +19,7 @@ namespace HomeHunt.Services
             List<T> items = await query
                 .Skip((safePage - 1) * safePageSize)
                 .Take(safePageSize)
-                .ToListAsync();
+                .ToListAsync(cancellationToken);
 
             return new PagedResponseData<T>
             {
