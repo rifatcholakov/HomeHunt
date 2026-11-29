@@ -1,25 +1,31 @@
-﻿@{
-    if (ViewData.TryGetValue("ParentLayout", out var parentLayout) && parentLayout !=  null)
-    {
-        Layout = parentLayout.ToString();
-    }
-    else
-    {
-        Layout = "/Areas/Identity/Pages/_Layout.cshtml";
-    }
+@{
+    Layout = "/Views/Shared/_Layout.cshtml";
+
+    string role = User.GetRole();
+    string roleBadge = role == Roles.Administrator ? "bg-danger" : role == Roles.Agent ? "bg-primary" : "bg-secondary";
 }
 
-<h1>Manage your account</h1>
-
-<div>
-    <h2>Change your account settings</h2>
-    <hr />
-    <div class="row">
-        <div class="col-md-3">
-            <partial name="_ManageNav" />
+<div class="row justify-content-center my-4">
+    <div class="col-lg-10 col-xl-9">
+        <div class="mb-4">
+            <h1 class="h3 mb-1">My account</h1>
+            <div class="text-muted">
+                <span class="text-break">@User.Identity?.Name</span>
+                <span class="badge @roleBadge ms-1">@role</span>
+            </div>
         </div>
-        <div class="col-md-9">
-            @RenderBody()
+
+        <div class="row g-4">
+            <div class="col-md-4 col-lg-3">
+                <partial name="_ManageNav" />
+            </div>
+            <div class="col-md-8 col-lg-9">
+                <div class="card shadow-sm">
+                    <div class="card-body p-4">
+                        @RenderBody()
+                    </div>
+                </div>
+            </div>
         </div>
     </div>
 </div>

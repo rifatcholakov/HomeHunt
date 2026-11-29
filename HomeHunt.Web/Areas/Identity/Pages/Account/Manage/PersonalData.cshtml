@@ -1,27 +1,31 @@
 ﻿@page
 @model PersonalDataModel
 @{
-    ViewData["Title"] = "Personal Data";
+    ViewData["Title"] = "Personal data";
     ViewData["ActivePage"] = ManageNavPages.PersonalData;
 }
 
-<h3>@ViewData["Title"]</h3>
+<h2 class="h4 mb-3">Personal data</h2>
 
-<div class="row">
-    <div class="col-md-6">
-        <p>Your account contains personal data that you have given us. This page allows you to download or delete that data.</p>
-        <p>
-            <strong>Deleting this data will permanently remove your account, and this cannot be recovered.</strong>
-        </p>
-        <form id="download-data" asp-page="DownloadPersonalData" method="post">
-            <button class="btn btn-primary" type="submit">Download</button>
-        </form>
-        <p>
-            <a id="delete" asp-page="DeletePersonalData" class="btn btn-danger">Delete</a>
-        </p>
-    </div>
-</div>
+<h3 class="h6">Download your data</h3>
+<p class="text-muted">Get a copy of the personal data we store for your account as a JSON file.</p>
+<form asp-page="DownloadPersonalData" method="post" class="mb-4">
+    <button type="submit" class="btn btn-outline-primary">Download my data</button>
+</form>
 
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
+<hr />
+
+<h3 class="h6 text-danger">Delete your account</h3>
+@if (Model.CanDeleteAccount)
+{
+    <p class="text-muted">
+        This permanently removes your account and your favorites.
+        If you are an agent, your agent profile and all of your property listings are removed too.
+        This cannot be undone.
+    </p>
+    <a class="btn btn-outline-danger" asp-page="DeletePersonalData">Delete my account</a>
+}
+else
+{
+    <p class="text-muted mb-0">Administrator accounts can't be deleted here. Ask another administrator to change your role first.</p>
 }

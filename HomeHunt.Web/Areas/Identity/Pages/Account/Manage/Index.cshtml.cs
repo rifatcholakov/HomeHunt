@@ -1,118 +1,113 @@
-// Licensed to the .NET Foundation under one or more agreements.
-// The .NET Foundation licenses this file to you under the MIT license.
-#nullable disable
-
-using System;
-using System.ComponentModel.DataAnnotations;
-using System.Text.Encodings.Web;
-using System.Threading.Tasks;
-using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
+using AutoMapper;
+using HomeHunt.Common;
+using HomeHunt.Extensions;
+using HomeHunt.Service.Data;
+using HomeHunt.Service.Data.Agents;
+using HomeHunt.Service.Data.Agents.Request;
+using HomeHunt.Service.Data.Agents.Response;
+using HomeHunt.ViewModels;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using static HomeHunt.Common.Messages.Account;
+using static HomeHunt.Common.Messages.Agent;
 
 namespace HomeHunt.Areas.Identity.Pages.Account.Manage
 {
+    [Authorize]
     public class IndexModel : PageModel
     {
-        private readonly UserManager<IdentityUser> _userManager;
-        private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly IAgentService _agentService;
+        private readonly IMapper _mapper;
 
-        public IndexModel(
-            UserManager<IdentityUser> userManager,
-            SignInManager<IdentityUser> signInManager)
+        public IndexModel(IAgentService agentService, IMapper mapper)
         {
-            _userManager = userManager;
-            _signInManager = signInManager;
+            _agentService = agentService;
+            _mapper = mapper;
         }
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
-        public string Username { get; set; }
-
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
-        [TempData]
-        public string StatusMessage { get; set; }
-
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
         [BindProperty]
-        public InputModel Input { get; set; }
+        public AgentFormViewModel Input { get; set; } = new AgentFormViewModel();
 
-        /// <summary>
-        ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-        ///     directly from your code. This API may change or be removed in future releases.
-        /// </summary>
-        public class InputModel
-        {
-            /// <summary>
-            ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
-            ///     directly from your code. This API may change or be removed in future releases.
-            /// </summary>
-            [Phone]
-            [Display(Name = "Phone number")]
-            public string PhoneNumber { get; set; }
-        }
+        public string Email => User.Identity?.Name ?? string.Empty;
 
-        private async Task LoadAsync(IdentityUser user)
-        {
-            var userName = await _userManager.GetUserNameAsync(user);
-            var phoneNumber = await _userManager.GetPhoneNumberAsync(user);
+        public string Role => User.GetRole();
 
-            Username = userName;
-
-            Input = new InputModel
-            {
-                PhoneNumber = phoneNumber
-            };
-        }
+        public bool IsAgent { get; private set; }
 
         public async Task<IActionResult> OnGetAsync()
         {
-            var user = await _userManager.GetUserAsync(User);
-            if (user == null)
+            int? agentId = await GetOwnAgentIdAsync();
+
+            if (agentId == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return Page();
             }
 
-            await LoadAsync(user);
+            GetAgentForEditResponseData? agent = await _agentService.GetAgentForEditAsync(agentId.Value, HttpContext.RequestAborted);
+
+            if (agent == null)
+            {
+                return Page();
+            }
+
+            IsAgent = true;
+            Input = _mapper.Map<AgentFormViewModel>(agent);
+
             return Page();
         }
 
         public async Task<IActionResult> OnPostAsync()
         {
-            var user = await _userManager.GetUserAsync(User);
-            if (user == null)
+            int? agentId = await GetOwnAgentIdAsync();
+
+            if (agentId == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return RedirectToPage();
+            }
+
+            IsAgent = true;
+            Input.Id = agentId.Value;
+            Input.Email = Email;
+            ModelState.Remove($"{nameof(Input)}.{nameof(Input.Email)}");
+
+            if (await _agentService.PhoneExistsAsync(Input.Phone, agentId.Value, HttpContext.RequestAborted))
+            {
+                ModelState.AddModelError($"{nameof(Input)}.{nameof(Input.Phone)}", PhoneTakenMessage);
             }
 
             if (!ModelState.IsValid)
             {
-                await LoadAsync(user);
                 return Page();
             }
 
-            var phoneNumber = await _userManager.GetPhoneNumberAsync(user);
-            if (Input.PhoneNumber != phoneNumber)
+            OperationResponseData result = await _agentService.UpdateAgentAsync(agentId.Value, _mapper.Map<AgentProfileRequestData>(Input), HttpContext.RequestAborted);
+
+            if (result.NotFound)
             {
-                var setPhoneResult = await _userManager.SetPhoneNumberAsync(user, Input.PhoneNumber);
-                if (!setPhoneResult.Succeeded)
-                {
-                    StatusMessage = "Unexpected error when trying to set phone number.";
-                    return RedirectToPage();
-                }
+                return RedirectToPage();
             }
 
-            await _signInManager.RefreshSignInAsync(user);
-            StatusMessage = "Your profile has been updated";
+            if (!result.Succeeded)
+            {
+                foreach (string error in result.Errors)
+                {
+                    ModelState.AddModelError($"{nameof(Input)}.{nameof(Input.Phone)}", error);
+                }
+
+                return Page();
+            }
+
+            TempData[TempDataKeys.SuccessMessage] = ProfileUpdatedMessage;
             return RedirectToPage();
+        }
+
+        private async Task<int?> GetOwnAgentIdAsync()
+        {
+            string userId = User.FindFirstValue(ClaimTypes.NameIdentifier)!;
+
+            return await _agentService.GetAgentIdByUserIdAsync(userId, HttpContext.RequestAborted);
         }
     }
 }

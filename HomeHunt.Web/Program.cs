@@ -58,6 +58,8 @@ namespace HomeHunt
 
             builder.Services.AddSingleton<IAuthorizationHandler, PropertyOwnerHandler>();
 
+            builder.Services.DisableUnusedIdentityPages();
+
             builder.Services.AddControllersWithViews(options =>
             {
                 options.Filters.Add(new AutoValidateAntiforgeryTokenAttribute());

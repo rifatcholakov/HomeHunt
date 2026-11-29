@@ -19,6 +19,11 @@ namespace HomeHunt.Common
             public const string ConfirmPasswordMismatchMessage = "The password and confirmation password do not match.";
             public const string EmailTakenMessage = "An account with this email already exists.";
             public const string UpgradedToAgentMessage = "Your account is now an agent account. You can add your first property.";
+            public const string ProfileUpdatedMessage = "Your profile was updated.";
+            public const string PasswordChangedMessage = "Your password was changed.";
+            public const string CurrentPasswordIncorrectMessage = "The current password is incorrect.";
+            public const string AccountDeletedMessage = "Your account and its data were deleted.";
+            public const string IncorrectPasswordMessage = "Incorrect password.";
         }
 
         public static class Admin

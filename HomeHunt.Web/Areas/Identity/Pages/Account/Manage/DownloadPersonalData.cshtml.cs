@@ -1,30 +1,28 @@
-// Licensed to the .NET Foundation under one or more agreements.
-// The .NET Foundation licenses this file to you under the MIT license.
-#nullable disable
-
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
+using HomeHunt.Extensions;
+using HomeHunt.Service.Data.Agents;
+using HomeHunt.Service.Data.Agents.Response;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.Extensions.Logging;
 
 namespace HomeHunt.Areas.Identity.Pages.Account.Manage
 {
+    [Authorize]
     public class DownloadPersonalDataModel : PageModel
     {
         private readonly UserManager<IdentityUser> _userManager;
+        private readonly IAgentService _agentService;
         private readonly ILogger<DownloadPersonalDataModel> _logger;
 
         public DownloadPersonalDataModel(
             UserManager<IdentityUser> userManager,
+            IAgentService agentService,
             ILogger<DownloadPersonalDataModel> logger)
         {
             _userManager = userManager;
+            _agentService = agentService;
             _logger = logger;
         }
 
@@ -35,33 +33,42 @@ namespace HomeHunt.Areas.Identity.Pages.Account.Manage
 
         public async Task<IActionResult> OnPostAsync()
         {
-            var user = await _userManager.GetUserAsync(User);
+            IdentityUser? user = await _userManager.GetUserAsync(User);
+
             if (user == null)
             {
-                return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
+                return NotFound();
             }
 
-            _logger.LogInformation("User with ID '{UserId}' asked for their personal data.", _userManager.GetUserId(User));
+            _logger.LogInformation("User {UserId} downloaded their personal data.", user.Id);
 
-            // Only include personal data for download
-            var personalData = new Dictionary<string, string>();
-            var personalDataProps = typeof(IdentityUser).GetProperties().Where(
-                            prop => Attribute.IsDefined(prop, typeof(PersonalDataAttribute)));
-            foreach (var p in personalDataProps)
+            Dictionary<string, object?> data = new Dictionary<string, object?>
             {
-                personalData.Add(p.Name, p.GetValue(user)?.ToString() ?? "null");
-            }
+                ["Email"] = user.Email,
+                ["Role"] = User.GetRole()
+            };
 
-            var logins = await _userManager.GetLoginsAsync(user);
-            foreach (var l in logins)
+            int? agentId = await _agentService.GetAgentIdByUserIdAsync(user.Id, HttpContext.RequestAborted);
+
+            if (agentId != null)
             {
-                personalData.Add($"{l.LoginProvider} external login provider key", l.ProviderKey);
+                GetAgentForEditResponseData? agent = await _agentService.GetAgentForEditAsync(agentId.Value, HttpContext.RequestAborted);
+
+                if (agent != null)
+                {
+                    data["AgentProfile"] = new
+                    {
+                        agent.FirstName,
+                        agent.LastName,
+                        agent.Phone,
+                        agent.AgencyName
+                    };
+                }
             }
 
-            personalData.Add($"Authenticator Key", await _userManager.GetAuthenticatorKeyAsync(user));
+            byte[] json = JsonSerializer.SerializeToUtf8Bytes(data, new JsonSerializerOptions { WriteIndented = true });
 
-            Response.Headers.TryAdd("Content-Disposition", "attachment; filename=PersonalData.json");
-            return new FileContentResult(JsonSerializer.SerializeToUtf8Bytes(personalData), "application/json");
+            return File(json, "application/json", "HomeHunt-personal-data.json");
         }
     }
 }
