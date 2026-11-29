@@ -2,7 +2,7 @@ using HomeHunt.Common;
 using HomeHunt.Common.Enums;
 using HomeHunt.Data.Models;
 
-namespace HomeHunt.Data.Repositories
+namespace HomeHunt.Data.Repositories.Contracts
 {
     public interface IPropertyRepository : IRepository<Property>
     {

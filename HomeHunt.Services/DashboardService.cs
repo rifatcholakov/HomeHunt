@@ -1,6 +1,6 @@
 using AutoMapper;
 using HomeHunt.Common.Enums;
-using HomeHunt.Data.Repositories;
+using HomeHunt.Data.Repositories.Contracts;
 using HomeHunt.Service.Data.Dashboard;
 using HomeHunt.Service.Data.Dashboard.Response;
 

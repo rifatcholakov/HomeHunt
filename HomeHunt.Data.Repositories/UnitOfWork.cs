@@ -1,3 +1,4 @@
+using HomeHunt.Data.Repositories.Contracts;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;

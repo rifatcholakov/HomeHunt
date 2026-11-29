@@ -1,7 +1,7 @@
 using AutoMapper;
 using HomeHunt.Common;
 using HomeHunt.Data.Models;
-using HomeHunt.Data.Repositories;
+using HomeHunt.Data.Repositories.Contracts;
 using HomeHunt.Service.Data;
 using HomeHunt.Service.Data.Locations;
 using HomeHunt.Service.Data.Locations.Request;

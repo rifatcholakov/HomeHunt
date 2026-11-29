@@ -1,4 +1,4 @@
-namespace HomeHunt.Data.Repositories
+namespace HomeHunt.Data.Repositories.Contracts
 {
     /// <summary>The operations every repository shares. Nothing is written until the unit of work saves.</summary>
     public interface IRepository<TEntity>

@@ -1,4 +1,4 @@
-namespace HomeHunt.Data.Repositories
+namespace HomeHunt.Data.Repositories.Contracts
 {
     public interface IUnitOfWork
     {

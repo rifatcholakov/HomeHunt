@@ -1,6 +1,6 @@
 using HomeHunt.Data.Models;
 
-namespace HomeHunt.Data.Repositories
+namespace HomeHunt.Data.Repositories.Contracts
 {
     public interface IFavoriteRepository : IRepository<FavoriteProperty>
     {

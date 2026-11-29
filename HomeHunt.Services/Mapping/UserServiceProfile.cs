@@ -1,5 +1,5 @@
 using AutoMapper;
-using HomeHunt.Data.Repositories;
+using HomeHunt.Data.Repositories.Contracts;
 using HomeHunt.Service.Data.Agents.Request;
 using HomeHunt.Service.Data.Users.Request;
 using HomeHunt.Service.Data.Users.Response;

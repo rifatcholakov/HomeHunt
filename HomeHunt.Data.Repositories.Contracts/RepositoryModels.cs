@@ -1,7 +1,7 @@
 using HomeHunt.Common;
 using HomeHunt.Common.Enums;
 
-namespace HomeHunt.Data.Repositories
+namespace HomeHunt.Data.Repositories.Contracts
 {
     /// <summary>What to look for when searching properties, including the sort order and the page to return.</summary>
     public class PropertySearchCriteria

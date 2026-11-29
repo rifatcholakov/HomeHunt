@@ -10,6 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="..\HomeHunt.Common\HomeHunt.Common.csproj" />
     <ProjectReference Include="..\HomeHunt.Data\HomeHunt.Data.csproj" />
+    <ProjectReference Include="..\HomeHunt.Data.Repositories.Contracts\HomeHunt.Data.Repositories.Contracts.csproj" />
     <ProjectReference Include="..\HomeHunt.Service.Data\HomeHunt.Service.Data.csproj" />
   </ItemGroup>
 

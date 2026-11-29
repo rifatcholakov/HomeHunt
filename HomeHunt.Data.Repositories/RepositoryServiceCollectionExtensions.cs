@@ -1,3 +1,4 @@
+using HomeHunt.Data.Repositories.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace HomeHunt.Data.Repositories

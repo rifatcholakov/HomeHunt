@@ -1,3 +1,4 @@
+using HomeHunt.Data.Repositories.Contracts;
 using Microsoft.EntityFrameworkCore;
 
 namespace HomeHunt.Data.Repositories

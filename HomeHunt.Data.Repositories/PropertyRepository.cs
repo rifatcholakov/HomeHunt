@@ -1,3 +1,4 @@
+using HomeHunt.Data.Repositories.Contracts;
 using AutoMapper.QueryableExtensions;
 using HomeHunt.Common;
 using HomeHunt.Common.Enums;

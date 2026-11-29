@@ -1,4 +1,4 @@
-namespace HomeHunt.Data.Repositories
+namespace HomeHunt.Data.Repositories.Contracts
 {
     /// <summary>Thrown when the database rejects a save, so callers do not have to know about EF Core exceptions.</summary>
     public class DataUpdateException : Exception

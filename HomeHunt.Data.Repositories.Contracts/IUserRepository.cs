@@ -1,6 +1,6 @@
 using HomeHunt.Common;
 
-namespace HomeHunt.Data.Repositories
+namespace HomeHunt.Data.Repositories.Contracts
 {
     /// <summary>Read-only access to accounts and their roles. Accounts are created, changed and removed through Identity's UserManager, so this repository has no write methods.</summary>
     public interface IUserRepository

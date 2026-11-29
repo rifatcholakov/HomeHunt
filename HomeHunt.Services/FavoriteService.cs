@@ -1,6 +1,6 @@
 using AutoMapper;
 using HomeHunt.Data.Models;
-using HomeHunt.Data.Repositories;
+using HomeHunt.Data.Repositories.Contracts;
 using HomeHunt.Service.Data.Favorites;
 using HomeHunt.Service.Data.Properties.Response;
 
