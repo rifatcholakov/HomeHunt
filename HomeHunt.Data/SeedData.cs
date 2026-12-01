@@ -53,7 +53,12 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Available,
                     LocationId = 1,
                     AgentId = 1,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos(
+                            "1502672260266-1c1ef2d93688",
+                            "1484154218962-a197022b5858",
+                            "1522771739844-6a9f6d5f14af",
+                            "1584622650111-993a426fbf0a",
+                            "1493663284031-b7e3aefcae8e"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-2)
                 },
                 new Property
@@ -70,7 +75,7 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Available,
                     LocationId = 2,
                     AgentId = 1,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1493809842364-78817add7ffb?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos("1493809842364-78817add7ffb", "1531835551805-16d864c8d311", "1513694203232-719a280e022f"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-1)
                 },
                 new Property
@@ -87,6 +92,11 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Reserved,
                     LocationId = 2,
                     AgentId = 2,
+                    Images = Photos(
+                            "1560448204-e02f11c3d0e2",
+                            "1560448205-17d3a46c84de",
+                            "1540518614846-7eded433c457",
+                            "1560440021-33f9b867899d"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-9)
                 },
                 new Property
@@ -103,7 +113,11 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Available,
                     LocationId = 2,
                     AgentId = 3,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos(
+                            "1497366811353-6870744d04b2",
+                            "1497366216548-37526070297c",
+                            "1497215728101-856f4ea42174",
+                            "1486406146926-c627a92ad1ab"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-12)
                 },
                 new Property
@@ -120,7 +134,6 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Rented,
                     LocationId = 3,
                     AgentId = 4,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1554995207-c18c203602cb?auto=format&fit=crop&w=800&q=70" } },
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-20)
                 },
                 new Property
@@ -137,7 +150,11 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Available,
                     LocationId = 4,
                     AgentId = 4,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1536376072261-38c75010e6c9?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos(
+                            "1536376072261-38c75010e6c9",
+                            "1522708323590-d24dbb6b0267",
+                            "1524758631624-e2822e304c36",
+                            "1565182999561-18d7dc61c393"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-3)
                 },
                 new Property
@@ -154,7 +171,6 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Available,
                     LocationId = 4,
                     AgentId = 3,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1441986300917-64674bd600d8?auto=format&fit=crop&w=800&q=70" } },
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-6)
                 },
                 new Property
@@ -171,7 +187,11 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Available,
                     LocationId = 6,
                     AgentId = 5,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1560448204-e02f11c3d0e2?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos(
+                            "1600210492486-724fe5c67fb0",
+                            "1583847268964-b28dc8f51f92",
+                            "1560185007-cde436f6a4d0",
+                            "1507652313519-d4e9174996dd"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-1)
                 },
                 new Property
@@ -188,7 +208,15 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Reserved,
                     LocationId = 7,
                     AgentId = 5,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1613977257363-707ba9348227?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos(
+                            "1600596542815-ffad4c1539a9",
+                            "1613490493576-7fde63acd811",
+                            "1600047509807-ba8f99d2cdde",
+                            "1600585154340-be6161a56a0c",
+                            "1600607687939-ce8a6c25118c",
+                            "1604014237800-1c9102c219da",
+                            "1600585152220-90363fe7e115",
+                            "1564013799919-ab600027ffc6"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-7)
                 },
                 new Property
@@ -205,7 +233,7 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Sold,
                     LocationId = 8,
                     AgentId = 6,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1460317442991-0ec209397118?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos("1586023492125-27b2c045efd7", "1555041469-a586c61ea9bc"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-30)
                 },
                 new Property
@@ -238,10 +266,25 @@ namespace HomeHunt.Data
                     Status = PropertyStatus.Available,
                     LocationId = 9,
                     AgentId = 7,
-                    Images = new List<PropertyImage> { new PropertyImage { Url = "https://images.unsplash.com/photo-1464146072230-91cabc968266?auto=format&fit=crop&w=800&q=70" } },
+                    Images = Photos(
+                            "1558036117-15d82a90b9b1",
+                            "1449844908441-8829872d2607",
+                            "1568605114967-8130f3a36994",
+                            "1464146072230-91cabc968266"),
                     CreatedOn = new DateTime(2026, 10, 1).AddDays(-13)
                 }
             };
+        }
+
+        private static List<PropertyImage> Photos(params string[] photoIds)
+        {
+            return photoIds
+                .Select((photoId, index) => new PropertyImage
+                {
+                    Url = $"https://images.unsplash.com/photo-{photoId}?auto=format&fit=crop&w=800&q=70",
+                    SortOrder = index
+                })
+                .ToList();
         }
     }
 }

@@ -139,7 +139,7 @@ dotnet run --project HomeHunt.Web --launch-profile https
 
 ✔ The terminal prints `Now listening on: https://localhost:7231`. Open that address in your browser. You should see the HomeHunt home page with the properties.
 
-The first start also creates the roles, the demo accounts, the 7 demo agents and their 12 properties. This happens once; the next starts skip it.
+The first start also creates the roles, the demo accounts, the 7 demo agents and their 12 properties. Nine of the properties come with 2 to 8 photos; the other three have none, so you can see how the site looks without images. This happens once; the next starts skip it.
 
 To stop the app, press `Ctrl + C` in the terminal.
 
@@ -387,7 +387,7 @@ dotnet ef database update --project HomeHunt.Data --startup-project HomeHunt.Web
 
 In Visual Studio's Package Manager Console, set the default project to `HomeHunt.Data`, then use `Add-Migration MigrationName` and `Update-Database`.
 
-To start again from an empty database, run `dotnet ef database drop --project HomeHunt.Data --startup-project HomeHunt.Web` and then the update command above.
+The seeder only adds the sample data when it is missing, so if you pulled an update to the sample data, an existing database keeps the old data. To get the new data, start again from an empty database. To do that, run `dotnet ef database drop --project HomeHunt.Data --startup-project HomeHunt.Web` and then the update command above.
 
 ---
 

@@ -26,7 +26,7 @@
                 @for (int index = 0; index < imageCount; index++)
                 {
                     <a href="@ImageStorage.GetFittedUrl(imageUrls[index], 2000)" class="glightbox gallery-item gallery-item-@index@(index < 3 ? "" : " d-none")"
-                       data-gallery="property" data-title="@Model.Title" data-description="Photo @(index + 1) of @imageCount">
+                       data-type="image" data-gallery="property" data-title="@Model.Title" data-description="Photo @(index + 1) of @imageCount">
                         <img src="@(index == 0 ? ImageStorage.GetResizedUrl(imageUrls[index], 1200, 800) : ImageStorage.GetResizedUrl(imageUrls[index], 600, 400))"
                              alt="@Model.Title, photo @(index + 1) of @imageCount" data-fallback-src="@defaultImage"
                              @(index == 0 ? "" : "loading=lazy") />

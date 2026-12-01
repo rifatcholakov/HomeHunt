@@ -182,5 +182,34 @@ namespace HomeHunt.Tests.Data
                 Assert.Contains(p.AgentId, agentKeys);
             });
         }
+
+        [Fact]
+        public void Properties_MostHaveSeveralImages()
+        {
+            Property[] withImages = SeedData.GetProperties().Where(p => p.Images.Count > 0).ToArray();
+
+            Assert.NotEmpty(withImages);
+            Assert.All(withImages, p => Assert.True(p.Images.Count >= 2, p.Title));
+            Assert.All(withImages, p => Assert.True(p.Images.Count <= ValidationConstants.Property.MaxImagesPerProperty, p.Title));
+        }
+
+        [Fact]
+        public void Properties_SomeHaveNoImages()
+        {
+            Property[] withoutImages = SeedData.GetProperties().Where(p => p.Images.Count == 0).ToArray();
+
+            Assert.True(withoutImages.Length >= 2);
+        }
+
+        [Fact]
+        public void PropertyImages_AreHttpsLinksInOrder()
+        {
+            foreach (Property property in SeedData.GetProperties())
+            {
+                Assert.Equal(Enumerable.Range(0, property.Images.Count), property.Images.Select(i => i.SortOrder));
+                Assert.All(property.Images, i => Assert.StartsWith("https://", i.Url));
+                Assert.Equal(property.Images.Count, property.Images.Select(i => i.Url).Distinct().Count());
+            }
+        }
     }
 }
