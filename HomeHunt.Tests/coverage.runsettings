@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RunSettings>
+  <DataCollectionRunSettings>
+    <DataCollectors>
+      <DataCollector friendlyName="XPlat Code Coverage">
+        <Configuration>
+          <Format>cobertura</Format>
+          <Include>[HomeHunt.Services]*,[HomeHunt.Data.Repositories]*,[HomeHunt.Data.Repositories.Contracts]*,[HomeHunt.Data]*,[HomeHunt.Common]*,[HomeHunt.Web]*</Include>
+          <!-- Only generated code is left out: EF migrations and the C# the Razor compiler produces from .cshtml files. -->
+          <Exclude>[*]HomeHunt.Data.Migrations.*,[*]AspNetCoreGeneratedDocument.*,[*]Microsoft.AspNetCore.Razor.Hosting.*</Exclude>
+          <ExcludeByAttribute>ExcludeFromCodeCoverageAttribute</ExcludeByAttribute>
+          <SkipAutoProps>true</SkipAutoProps>
+        </Configuration>
+      </DataCollector>
+    </DataCollectors>
+  </DataCollectionRunSettings>
+</RunSettings>
