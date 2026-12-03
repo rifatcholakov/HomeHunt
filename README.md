@@ -108,7 +108,15 @@ cd HomeHunt
 
 ✔ You should now be in a folder that contains `HomeHunt.sln`.
 
-**Step 2. Install the EF Core tool** (once per computer)
+**Step 2. Restore the packages**
+
+```bash
+dotnet restore
+```
+
+✔ The output ends without errors. A fresh clone has no packages yet, and the next steps fail with an "assets file not found" error if you skip this one. (Visual Studio restores them for you when you open the solution.)
+
+**Step 3. Install the EF Core tool** (once per computer)
 
 ```bash
 dotnet tool install --global dotnet-ef --version 8.*
@@ -116,7 +124,7 @@ dotnet tool install --global dotnet-ef --version 8.*
 
 ✔ Check it with `dotnet ef --version`. If the tool is already installed, you can skip this step.
 
-**Step 3. Check the connection string**
+**Step 4. Check the connection string**
 
 The connection uses Windows authentication, so you only need to make sure the server name matches your SQL Server.
 
@@ -129,7 +137,7 @@ Server=.;Database=HomeHunt;Trusted_Connection=True;Encrypt=True;TrustServerCerti
 - Using the normal local SQL Server or SQL Express? Leave it as it is.
 - Using LocalDB (comes with Visual Studio)? Change `Server=.` to `Server=(localdb)\MSSQLLocalDB`.
 
-**Step 4. Create the database**
+**Step 5. Create the database**
 
 ```bash
 dotnet ef database update --project HomeHunt.Data --startup-project HomeHunt.Web
@@ -137,7 +145,7 @@ dotnet ef database update --project HomeHunt.Data --startup-project HomeHunt.Web
 
 ✔ The last line says `Done.` A database named **HomeHunt** now exists, with the tables and the 9 sample locations.
 
-**Step 5. Run the application**
+**Step 6. Run the application**
 
 ```bash
 dotnet run --project HomeHunt.Web --launch-profile https
