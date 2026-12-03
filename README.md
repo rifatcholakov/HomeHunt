@@ -72,7 +72,7 @@ Install these before you start:
 | SQL Server (Express, Developer, or LocalDB) | The database | [microsoft.com/sql-server](https://www.microsoft.com/en-us/sql-server) |
 | Git | Clone the repository | [git-scm.com](https://git-scm.com/) |
 | Visual Studio 2022 *or* VS Code | Editor (optional if you use the command line) | [visualstudio.microsoft.com](https://visualstudio.microsoft.com/) |
-| A free Cloudinary account | Only needed for image upload | [cloudinary.com](https://cloudinary.com/) |
+| Your own Cloudinary account | Optional. A shared test account is already set up in `appsettings.json` | [cloudinary.com](https://cloudinary.com/) |
 
 **Check that everything is installed.** Open a terminal and run:
 
@@ -89,7 +89,7 @@ You should see a version number for each (the .NET version should start with `8`
 
 Pick **one** of the two ways below: [Option A: Command Line](#-option-a-command-line) or [Option B: Visual Studio](#-option-b-visual-studio). Each step says what you should see, so you know it worked before moving on.
 
-The app starts without Cloudinary. You only lose image upload, and the app writes a warning in the console. To turn upload on, follow [Cloudinary (image upload)](#cloudinary-image-upload) afterwards.
+Image upload works right away, because `appsettings.json` already contains a shared Cloudinary **test account**. See [Cloudinary (image upload)](#cloudinary-image-upload) if you want to use your own account instead.
 
 ---
 
@@ -188,13 +188,24 @@ Settings live in `HomeHunt.Web/appsettings.json`. Secrets (anything that must no
 | What | Where | Needed? |
 |------|-------|---------|
 | Connection string | `appsettings.json` | Already set. Change it only if your SQL Server has a different name. |
-| Cloudinary values | User secrets | Only for image upload |
+| Cloudinary values | `appsettings.json` | Already set to a shared test account. Use user secrets only if you want your own account. |
 | AutoMapper license key | User secrets | Optional |
 | Demo account passwords | `appsettings.json` | Already set (demo data for local use) |
 
 ### Cloudinary (image upload)
 
-Property images are uploaded to Cloudinary. The three values are left empty in `appsettings.json` on purpose, so the real key is never committed.
+Property images are uploaded to Cloudinary. `appsettings.json` already holds the details of a shared **test account**, so image upload works without any setup:
+
+| Setting | Value |
+|---------|-------|
+| Cloud name | `vmjpjsry` |
+| API key name | SoftUni |
+| API key | `625554719766466` |
+| API secret | `9cDIzns5WIANvgsxr1eDq994WN0` |
+
+> ⚠️ This is a public test account that anyone can use. Do not upload private photos to it, and do not use it for real data. Other people can see and delete what is in it.
+
+**To use your own account instead**, user secrets override the values in `appsettings.json`:
 
 1. Create a free account at [cloudinary.com](https://cloudinary.com/).
 2. On the dashboard, copy the **cloud name**, the **API key** and the **API secret**.
@@ -218,7 +229,7 @@ In Visual Studio you can do the same: right-click `HomeHunt.Web`, choose **Manag
 }
 ```
 
-✔ Restart the app. The "Cloudinary is not configured" warning is gone and you can upload images when you add or edit a property.
+✔ Restart the app. New uploads now go to your own account.
 
 Images must be JPG, PNG, WebP or GIF, up to 3 MB each and up to 8 per property.
 
@@ -242,7 +253,7 @@ The first time the app starts, it creates three roles (`Administrator`, `Agent` 
 
 Sign in at `/Identity/Account/Login`. These are demo credentials for local testing only. All seven demo agents share the password `Agent123!`. Their emails are `firstname.lastname@homehunt.com`, for example `maria.georgieva@homehunt.com` (the full list is in `HomeHunt.Data/SeedData.cs`). The passwords come from the `AdminAccount`, `DemoUser` and `DemoAgents` sections of `appsettings.json`, so you can change them there before the first run.
 
-> ⚠️ **Never commit secrets** (API keys, real passwords) to source control. Put them in user secrets or in environment variables such as `ConnectionStrings__DefaultConnection`.
+> ⚠️ **Never commit secrets** (your own API keys, real passwords, database connection strings) to source control. Put them in user secrets, in environment variables such as `ConnectionStrings__DefaultConnection`, or in `appsettings.Production.json`, which git ignores. The only exception is the shared Cloudinary test account above, which is public on purpose.
 
 ---
 
@@ -361,7 +372,7 @@ Every account has exactly one role.
 - **Image checks.** Uploads are checked for the file extension, the size and the real file signature (not only the name), so a renamed file is rejected.
 - **Open-redirect protection.** Return URLs are only followed when they point to this site.
 - **Role changes** are done in a transaction, so a user is never left with no role.
-- **Secrets** are kept in user secrets, not in the repository.
+- **Secrets** are kept in user secrets or in `appsettings.Production.json`, which git ignores, not in the repository. The only keys in the repository belong to the shared Cloudinary test account.
 
 ---
 

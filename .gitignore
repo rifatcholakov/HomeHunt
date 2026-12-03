@@ -53,7 +53,7 @@ TestResults/
 coverage-report/
 
 # Deployment files
-publish/
+publish*/
 publish.zip
 deploy.sql
 appsettings.Production.json
