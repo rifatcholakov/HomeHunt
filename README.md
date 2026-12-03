@@ -445,7 +445,9 @@ Then open `coverage-report/index.html`. In Visual Studio Enterprise you can also
 
 ## 📄 License
 
-No license has been added to this project yet. Until one is added, all rights are reserved by the author.
+This project is licensed under the [MIT License](LICENSE).
+
+The libraries it uses keep their own licenses. In particular, AutoMapper 15 is not MIT. It has its own license terms, and a free community license is available (see [AutoMapper license key](#automapper-license-key)).
 
 ---
 
