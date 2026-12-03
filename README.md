@@ -23,9 +23,13 @@
   - [AutoMapper license key](#automapper-license-key)
   - [Test accounts](#test-accounts)
 - [Project Structure](#-project-structure)
+- [Design Decisions](#-design-decisions)
+- [Services](#-services)
 - [Features](#-features)
 - [Roles and Permissions](#-roles-and-permissions)
 - [Security](#-security)
+- [Validation](#-validation)
+- [Seeding](#-seeding)
 - [Database Setup](#-database-setup)
 - [Running the Tests](#-running-the-tests)
 - [Credits](#-credits)
@@ -320,6 +324,48 @@ Controllers send **request** models to a service and get **response** models bac
 
 ---
 
+## 🧭 Design Decisions
+
+**Layers that depend on interfaces, not on each other.** The service interfaces and their request and response models live in `HomeHunt.Service.Data`. The repository interfaces live in `HomeHunt.Data.Repositories.Contracts`. A controller only knows `IPropertyService`, a service only knows `IPropertyRepository`, and the real classes are plugged in at startup with dependency injection. This keeps the coupling loose and means every layer can be tested with fakes.
+
+**Controllers never touch entities.** A controller sends a *request model* to a service and gets a *response model* back, then maps it to a *view model* for the page. Entities never reach the views, and a form can only change the fields that its view model has. This protects against over-posting and parameter tampering. The mapping is done with AutoMapper in two small sets of profiles: `HomeHunt.Services/Mapping` (entity to response model) and `HomeHunt.Web/Mapping` (response model to view model).
+
+**Repositories and a unit of work.** Services do not use EF Core directly. They ask a repository for data, and `IUnitOfWork` saves the changes and starts transactions. This keeps the queries in one place and the business rules in the services.
+
+**Expected problems are results, not exceptions.** A duplicate location, an unknown property or a role that can't be changed are normal situations. Services return an `OperationResponseData` (succeeded, not found, a list of errors) and the controller shows the messages. Only unexpected errors become exceptions and end on the custom 500 page. The one exception is the database's unique indexes: they are the final protection against duplicates, and if two requests collide, the unit of work raises a `DataUpdateException` marked as a duplicate, and the service turns it into the same friendly message.
+
+**Authorization by policy, plus an owner check.** Pages are protected with named policies (for example `CanManageProperties` for agents and administrators, `CanManageLocations` for administrators only). Editing or deleting a property also goes through `PropertyOwnerHandler`, so an agent can only change their own listings, while an administrator can change all of them.
+
+**One role per user.** A user is either `User`, `Agent` or `Administrator`. Role changes run in a transaction, so a user is never left without a role, and an agent who still owns listings can't be turned back into a normal user.
+
+**Unused account pages are hidden, not deleted.** The Identity pages that need an email service (confirm email, forgot password, two-factor login and external logins) are kept in the project but removed from the routes by `DisabledIdentityPagesExtensions`. They return 404 now and can be switched on later when an email service exists.
+
+**Images live in Cloudinary.** The database stores only the image link, its Cloudinary id and its position. The first image is the cover. If one upload in a batch fails, the files that already uploaded are deleted again so nothing is left behind. Files are checked for size, extension and their real file signature before upload.
+
+**No magic strings.** Messages, validation limits, policy names, TempData keys, routes and sort options are constants in `HomeHunt.Common`, so a rule is changed in one place and the same value is used by the model, the view and the tests.
+
+**Management pages stay with their controllers.** Locations and Agents are managed in their own controllers and are limited to administrators by policy. Only the dashboard and the user management are in the `Admin` area.
+
+---
+
+## 🧩 Services
+
+Each service has an interface in `HomeHunt.Service.Data` and its implementation in `HomeHunt.Services`.
+
+| Service | What it does |
+|---------|--------------|
+| `PropertyService` | Searches, filters, sorts and pages properties; returns details and edit data; creates, updates and deletes properties with their images; counts available properties for the home page; finds the owner of a property for the owner check. |
+| `LocationService` | Lists locations with paging; creates, updates and deletes them (deleting a location removes its properties and their images); keeps city and neighborhood unique; checks that a postal code belongs to one city; provides the city list and the property count per city. |
+| `AgentService` | Lists agents with paging; returns details; creates agents, upgrades a user account to an agent and updates profiles; deletes an agent with the properties; checks that email and phone are unique. |
+| `FavoriteService` | Adds and removes favorites for a user, lists their favorite properties, and ignores a duplicate add. |
+| `DashboardService` | Counts properties per status (available, reserved, sold, rented) for the admin dashboard. |
+| `UserService` | Lists and searches users with paging; changes a user's role in a transaction; deletes users (administrators can't be deleted). |
+| `PropertyImageManager` | Uploads a batch of images, arranges existing and new images in the order chosen on the form, and deletes images from storage. |
+| `CloudinaryImageStorageService` | Uploads and deletes files in Cloudinary and builds the resized image links. |
+| `IdentitySeeder` (in `HomeHunt.Data`) | Creates the roles, the demo accounts, agents and properties on the first start. |
+
+---
+
 ## ✨ Features
 
 - [x] Browse all properties as cards, newest first
@@ -376,6 +422,60 @@ Every account has exactly one role.
 
 ---
 
+## 📝 Validation
+
+Every rule is checked in three places, so bad data is caught in the browser, on the server and in the database.
+
+| Where | How |
+|-------|-----|
+| **Browser** | Data annotations on the view models become `data-val` attributes, and jQuery Validation shows the messages before the form is sent. The image picker only accepts the allowed file types. |
+| **Server** | Every action checks `ModelState`. View models also clean their input: they trim text, collapse repeated spaces and remove spaces from phone numbers. Services add the rules a form can't check, such as duplicates, and return the error messages. |
+| **Database** | Required columns, maximum lengths, decimal precision, foreign keys with a delete rule, and unique indexes on location (city and neighborhood), agent phone and the one-agent-per-account link. |
+
+The main rules (all in `HomeHunt.Common/ValidationConstants.cs`):
+
+| Data | Rule |
+|------|------|
+| Property title | 5 to 300 characters |
+| Property description | 20 to 2000 characters |
+| Price | 1 to 100,000,000 |
+| Area | 1 to 1,000,000 |
+| Bedrooms and bathrooms | 0 to 50 |
+| Images | up to 8 per property, 3 MB each, JPG, PNG, WebP or GIF, checked by extension and by the real file signature |
+| City | 2 to 50 characters |
+| Neighborhood | 2 to 60 characters |
+| Postal code | exactly 4 digits, and one postal code can't belong to two cities |
+| Agent first and last name | 2 to 40 characters |
+| Agent phone | `+` followed by 7 to 15 digits, unique |
+| Agent email | up to 100 characters, unique |
+| Agency name | optional, 2 to 80 characters |
+| Password | at least 6 characters, with Identity's default rules for digits, upper and lower case letters and symbols |
+
+**Special characters and HTML.** Razor encodes everything it prints, so text such as `<script>` or `<br />` typed into a title or description is shown as plain text and never runs. The project has no `Html.Raw`, and the content security policy blocks inline scripts as a second layer.
+
+**Errors.** Users see the validation messages next to the fields. The custom 404 and 500 pages replace the default error pages, and failed actions show a message instead of crashing.
+
+---
+
+## 🌱 Seeding
+
+The database starts with relevant sample data, so the site is useful right after the first run.
+
+| Data | What is created | When |
+|------|-----------------|------|
+| Locations | 9 locations in Sofia (Lozenets, Mladost, Lyulin), Plovdiv (Kapana, Trakia), Varna (Chaika, Briz), Burgas (Lazur) and Blagoevgrad (Varosha) | By a migration, when the database is created |
+| Roles | `Administrator`, `Agent`, `User` | First app start |
+| Accounts | An administrator and a demo user | First app start |
+| Agents | 7 demo agents in 4 agencies, each with a login | First app start |
+| Properties | 12 properties for sale and for rent: apartments, a studio, houses, an office, a shop and a plot, in different statuses (available, reserved, sold, rented) | First app start |
+| Images | 9 properties have between 2 and 8 photos, and the luxury house has the maximum of 8. 3 properties have no photos on purpose, so you can see how the site looks without images. | First app start |
+
+The seeder only adds what is missing, so starting the app again changes nothing, and it makes sure each account has exactly one role. The demo passwords come from the `AdminAccount`, `DemoUser` and `DemoAgents` sections of `appsettings.json` (see [Test accounts](#test-accounts)). The sample photos are links to Unsplash, so they need an internet connection.
+
+To get the sample data again, recreate the database as described in [Database Setup](#-database-setup).
+
+---
+
 ## 💾 Database Setup
 
 The project uses **Entity Framework Core** with a Code First approach. The `DbContext` and the migrations are in `HomeHunt.Data`, so every EF command needs both projects:
@@ -420,7 +520,29 @@ Run them and measure the coverage:
 dotnet test HomeHunt.Tests --settings HomeHunt.Tests/coverage.runsettings --collect:"XPlat Code Coverage"
 ```
 
-The coverage file is written to `HomeHunt.Tests/TestResults/<id>/coverage.cobertura.xml`. The line coverage of the whole solution is about **82%**. The settings file leaves out only the EF migrations and the code Razor generates from `.cshtml` files.
+The coverage file is written to `HomeHunt.Tests/TestResults/<id>/coverage.cobertura.xml`. The settings file leaves out only the EF migrations and the code Razor generates from `.cshtml` files. Nothing else is excluded.
+
+**What is tested.** There are 565 tests:
+- **Services** with fake repositories (Moq): every business rule, including the failure paths.
+- **Repositories and the seeder** against an in-memory database.
+- **Controllers** with fake services: redirects, `NotFound`, `Forbid`, validation errors and messages.
+- **Mapping, view models and helpers:** AutoMapper profiles, input cleaning, validation attributes, the image validator and the owner authorization handler.
+- **Razor pages** for login, register, agent upgrade and account management.
+- **The whole app** started in memory with real HTTP requests: login with an anti-forgery token, hidden pages returning 404, admin pages refusing normal users, security headers, and Production and no-Cloudinary startup.
+
+**Coverage by project** (line coverage):
+
+| Project | Lines covered | Coverage |
+|---------|--------------:|---------:|
+| `HomeHunt.Common` | 24 of 24 | 100% |
+| `HomeHunt.Data` | 451 of 451 | 100% |
+| `HomeHunt.Data.Repositories.Contracts` | 3 of 3 | 100% |
+| `HomeHunt.Data.Repositories` | 369 of 369 | 100% |
+| `HomeHunt.Services` (the business logic) | 693 of 715 | **96.9%** |
+| `HomeHunt.Web` | 1543 of 2191 | 70.4% |
+| **Whole solution** | **3083 of 3753** | **82.1%** |
+
+The lines that are not covered are the calls that send images to Cloudinary over the network, and the Microsoft Identity template pages that the project does not use yet (two-factor login, external logins and the hidden account pages).
 
 To see the coverage as a report you can open in the browser:
 
