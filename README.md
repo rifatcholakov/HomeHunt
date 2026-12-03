@@ -2,6 +2,8 @@
 
 > A real estate web application for searching, browsing and managing properties for sale and for rent.
 
+**Live demo: [https://homehunt.runasp.net](https://homehunt.runasp.net)** (log in with the accounts listed under [Test accounts](#test-accounts))
+
 ![.NET Version](https://img.shields.io/badge/.NET-8.0-purple)
 ![ASP.NET Core](https://img.shields.io/badge/ASP.NET_Core_MVC-8.0-blue)
 ![EF Core](https://img.shields.io/badge/EF_Core-8.0-green)

@@ -51,3 +51,9 @@ package.json
 # Test and coverage output
 TestResults/
 coverage-report/
+
+# Deployment files
+publish/
+publish.zip
+deploy.sql
+appsettings.Production.json

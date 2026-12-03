@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
@@ -30,6 +31,19 @@ namespace HomeHunt.Tests.Web
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.UseEnvironment(_environment);
+            builder.ConfigureAppConfiguration((_, configuration) =>
+            {
+                List<IConfigurationSource> deploySettings = configuration.Sources
+                    .OfType<JsonConfigurationSource>()
+                    .Where(source => source.Path == "appsettings.Production.json")
+                    .Cast<IConfigurationSource>()
+                    .ToList();
+
+                foreach (IConfigurationSource source in deploySettings)
+                {
+                    configuration.Sources.Remove(source);
+                }
+            });
             builder.ConfigureServices(services =>
             {
                 services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
