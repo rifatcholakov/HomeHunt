@@ -522,15 +522,41 @@ Run all the tests:
 dotnet test HomeHunt.Tests
 ```
 
-Run them and measure the coverage:
+### Measuring the coverage
+
+Coverage tells you how much of the code the tests run. Do the steps below in this order. Run every command from the solution folder, the one that contains `HomeHunt.sln` (for example `D:\My Files\Projects\HomeHunt\HomeHunt`).
+
+**Step 1. Run the tests and collect the coverage.**
 
 ```bash
 dotnet test HomeHunt.Tests --settings HomeHunt.Tests/coverage.runsettings --collect:"XPlat Code Coverage"
 ```
 
-The coverage file is written to `HomeHunt.Tests/TestResults/<id>/coverage.cobertura.xml`. The settings file leaves out only the EF migrations and the code Razor generates from `.cshtml` files. Nothing else is excluded.
+This runs all the tests and writes a raw XML file to `HomeHunt.Tests/TestResults/<id>/coverage.cobertura.xml`. That file is meant for tools, not for reading. The settings file leaves out only the EF migrations and the code Razor generates from `.cshtml` files. Nothing else is excluded. You do not need to install anything extra for this step, because the coverage collector is already a package of the test project.
 
-**What is tested.** There are 565 tests:
+**Step 2. Install the report tool (only once per computer).**
+
+```bash
+dotnet tool install --global dotnet-reportgenerator-globaltool
+```
+
+This tool turns the XML file into a web page you can read. It is only needed to see the report in the browser, so you can skip it if you only want to run the tests. If it is already installed, the command tells you so and you can continue.
+
+**Step 3. Generate the report.**
+
+```bash
+reportgenerator -reports:"HomeHunt.Tests/TestResults/*/coverage.cobertura.xml" -targetdir:"coverage-report" -reporttypes:Html
+```
+
+This creates a folder named `coverage-report` in the solution folder, next to `HomeHunt.sln`.
+
+**Step 4. Open the report.**
+
+In File Explorer, go to the solution folder, open the `coverage-report` folder and double-click `index.html`. It opens in your browser. The first page shows the coverage for each project. Click a project or a class to see its code with the covered lines in green and the lines the tests never run in red.
+
+The `TestResults` and `coverage-report` folders are not committed to Git, so they do not exist after a fresh clone. They appear when you do the steps above. Each run of step 1 adds a new folder inside `TestResults`, and step 3 combines all of them, so delete the old `TestResults` folder before step 1 if you want the report to show only the latest run.
+
+**What is tested:**
 - **Services** with fake repositories (Moq): every business rule, including the failure paths.
 - **Repositories and the seeder** against an in-memory database.
 - **Controllers** with fake services: redirects, `NotFound`, `Forbid`, validation errors and messages.
@@ -552,14 +578,7 @@ The coverage file is written to `HomeHunt.Tests/TestResults/<id>/coverage.cobert
 
 The lines that are not covered are the calls that send images to Cloudinary over the network, and the Microsoft Identity template pages that the project does not use yet (two-factor login, external logins and the hidden account pages).
 
-To see the coverage as a report you can open in the browser:
-
-```bash
-dotnet tool install --global dotnet-reportgenerator-globaltool
-reportgenerator -reports:"HomeHunt.Tests/TestResults/*/coverage.cobertura.xml" -targetdir:"coverage-report" -reporttypes:Html
-```
-
-Then open `coverage-report/index.html`. In Visual Studio Enterprise you can also use **Test → Analyze Code Coverage for All Tests**.
+To see these numbers yourself, follow the steps in **Measuring the coverage** above. In Visual Studio Enterprise you can also use **Test → Analyze Code Coverage for All Tests**.
 
 ---
 
